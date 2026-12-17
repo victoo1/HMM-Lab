@@ -262,3 +262,35 @@ def test_lse_matches_scipy_including_neg_inf():
     with np.errstate(all="raise"):
         assert lse(np.full(3, -np.inf)) == -np.inf
         np.testing.assert_array_equal(lse(np.full((2, 2), -np.inf), axis=0), [-np.inf, -np.inf])
+
+
+@pytest.mark.parametrize("T,K,seed", [(1, 2, 0), (2, 2, 1), (3, 3, 2), (17, 2, 3), (64, 3, 4), (1000, 2, 5)])
+def test_scan_forward_backward_equals_sequential_loop(T, K, seed):
+    from hmmlab.inference import log_forward_backward_loop
+
+    rng = np.random.default_rng(seed)
+    model = random_model(rng, K, 3, time_varying_T=T if T > 1 else None)
+    y = rng.integers(0, 3, size=T)
+    log_A = np.log(model.transitions(T))
+    log_emit = np.log(model.B[:, y].T)
+    a = log_forward_backward(np.log(model.pi), log_A, log_emit)
+    b = log_forward_backward_loop(np.log(model.pi), log_A, log_emit)
+    assert a[0] == pytest.approx(b[0], rel=1e-12)
+    np.testing.assert_allclose(a[1], b[1], rtol=1e-11)
+    np.testing.assert_allclose(a[2], b[2], rtol=1e-11, atol=1e-11)
+
+
+def test_scan_handles_zeros_and_impossible_sequences():
+    from hmmlab.inference import log_forward_backward_loop
+
+    model = two_state_binary(0.0, (0.0, 1.0), (0.0, 1.0))
+    for y in ([0, 0, 0, 0], [0, 0, 1, 0]):
+        y = np.array(y)
+        with np.errstate(divide="ignore"):
+            args = (np.log(model.pi), np.log(model.transitions(4)), np.log(model.B[:, y].T))
+        with np.errstate(divide="raise", invalid="raise", over="raise"):
+            a = log_forward_backward(*args)
+        b = log_forward_backward_loop(*args)
+        assert a[0] == b[0]
+        np.testing.assert_array_equal(a[1], b[1])
+        np.testing.assert_array_equal(a[2], b[2])

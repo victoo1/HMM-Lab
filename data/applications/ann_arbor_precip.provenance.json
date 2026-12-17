@@ -1,0 +1,19 @@
+{
+  "source": "NOAA NCEI Global Historical Climatology Network - Daily (GHCN-Daily), version 3",
+  "station": "USC00200230",
+  "station_name": "ANN ARBOR U OF MICH, MI US",
+  "url": "https://www.ncei.noaa.gov/data/global-historical-climatology-network-daily/access/USC00200230.csv",
+  "retrieved": "2026-12-16",
+  "raw_sha256": "7e5cda16c374f8327fa9002bf0e19f76418cc01d32573b447c7354c172773f20",
+  "date_range": [
+    "2015-01-01",
+    "2024-12-31"
+  ],
+  "n_days": 3653,
+  "units": "prcp_mm: millimetres (source tenths of mm divided by 10)",
+  "flags": "mflag/qflag/sflag copied from PRCP_ATTRIBUTES; mflag 'T' = trace (recorded as 0)",
+  "n_trace_days": 507,
+  "n_qflag_nonblank": 0,
+  "license": "U.S. Government work; NOAA/NCEI data are provided without restriction on use or redistribution",
+  "citation": "Menne, M.J., I. Durre, B. Korzeniewski, S. McNeill, K. Thomas, X. Yin, S. Anthony, R. Ray, R.S. Vose, B.E. Gleason, and T.G. Houston (2012): Global Historical Climatology Network - Daily (GHCN-Daily), Version 3. NOAA National Climatic Data Center. doi:10.7289/V5D21VHZ"
+}

@@ -113,12 +113,66 @@ def viterbi(model: HMM, y) -> ViterbiTrace:
 
 # ------------------------------------------------ fast core for EM / fitting
 
+def _log_matmul(X, Y):
+    """Batched (log-sum-exp, +) matrix product: out[n,i,k] = LSE_j X[n,i,j] + Y[n,j,k].
+
+    Accumulates over j with elementwise logaddexp (faster than a strided reduce).
+    """
+    out = X[:, :, 0, None] + Y[:, None, 0, :]
+    for j in range(1, X.shape[2]):
+        out = np.logaddexp(out, X[:, :, j, None] + Y[:, None, j, :])
+    return out
+
+
+def _log_prefix_scan(M):
+    """Inclusive prefix products P[t] = M[0] (x) M[1] (x) ... (x) M[t] (Hillis-Steele, log2 depth)."""
+    P = M.copy()
+    d = 1
+    while d < P.shape[0]:
+        P[d:] = _log_matmul(P[:-d], P[d:])
+        d *= 2
+    return P
+
+
+def _log_suffix_scan(M):
+    """Inclusive suffix products S[t] = M[t] (x) M[t+1] (x) ... (x) M[-1]."""
+    S = M.copy()
+    d = 1
+    while d < S.shape[0]:
+        S[:-d] = _log_matmul(S[:-d], S[d:])
+        d *= 2
+    return S
+
+
 def log_forward_backward(log_pi: np.ndarray, log_A: np.ndarray, log_emit: np.ndarray):
-    """Trace-free Forward-Backward on log parameters.
+    """Trace-free Forward-Backward on log parameters via parallel prefix scans.
 
     log_pi (K,), log_A (T-1, K, K), log_emit (T, K).
     Returns (loglik, log_alpha, log_beta). Used by EM and the covariate gradient.
+
+    With M_t[i, j] = log A_{t-1}[i, j] + e_t(j), the Forward message is
+    a_t = a_1 (x) M_1 (x) ... (x) M_t and the Backward message is
+    b_t(i) = LSE_j (M_{t+1} (x) ... (x) M_{T-1})[i, j], where (x) is the
+    (log-sum-exp, +) matrix product. Both are computed with O(log T) vectorized
+    steps instead of a T-step Python loop; results equal the sequential recursions
+    (``log_forward_backward_loop``) up to floating-point rounding (tested).
     """
+    T, K = log_emit.shape
+    log_alpha = np.empty((T, K))
+    log_beta = np.zeros((T, K))
+    log_alpha[0] = log_pi + log_emit[0]
+    if T > 1:
+        M = log_A + log_emit[1:, None, :]  # (T-1, K, K)
+        P = _log_prefix_scan(M)
+        log_alpha[1:] = np.logaddexp.reduce(log_alpha[0][None, :, None] + P, axis=1)
+        S = _log_suffix_scan(M)
+        log_beta[:-1] = np.logaddexp.reduce(S, axis=2)
+    loglik = float(np.logaddexp.reduce(log_alpha[T - 1]))
+    return loglik, log_alpha, log_beta
+
+
+def log_forward_backward_loop(log_pi: np.ndarray, log_A: np.ndarray, log_emit: np.ndarray):
+    """Sequential reference implementation of ``log_forward_backward``."""
     T, K = log_emit.shape
     log_alpha = np.empty((T, K))
     log_beta = np.empty((T, K))
