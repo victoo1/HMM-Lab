@@ -169,3 +169,78 @@ def test_slice_grid_is_clipped_to_bounds():
     gi, gj, ll = likelihood_slice(x, y, theta, pair=(0, 2), n=5, span=2.0)
     assert gi.max() == BOUNDS[1] and gj.min() == BOUNDS[0]
     assert np.all(np.isfinite(ll))
+
+
+# ---- extreme covariates: log-space transitions must survive inference (review finding 2)
+
+EXTREME = dict(theta=[0.0, -1.0, 0.0, 0.0], x=[1000.0, 0.0], pi=np.array([1.0, 0.0]),
+               B=np.array([[1.0, 0.0], [0.0, 1.0]]), y=[0, 1])
+
+
+def test_extreme_covariate_sequence_stays_possible():
+    """q01 = logistic(-1000): log q01 = -1000 is finite, but exp(-1000) == 0.0 in float64.
+
+    The only path is 0 -> 1, so log L = log q01 = log_sigmoid(-1000) (= -1000 to double precision).
+    """
+    from hmmlab.inference import infer_all
+    from hmmlab.forward import forward_loglik as fwd_ll
+
+    e = EXTREME
+    expected = float(log_sigmoid(-1000.0))
+    assert expected == pytest.approx(-1000.0, abs=1e-12)
+    assert np.exp(expected) == 0.0  # the round trip through probabilities would lose it
+
+    model = covariate_model(e["theta"], e["x"], pi=e["pi"], B=e["B"])
+    assert model.log_A is not None and model.log_A[0, 0, 1] == expected
+    res = infer_all(model, e["y"])
+    assert res["forward"].loglik == pytest.approx(expected, abs=1e-9)
+    assert fwd_ll(model, e["y"]) == pytest.approx(expected, abs=1e-9)
+    assert res["backward"].loglik == pytest.approx(expected, abs=1e-9)
+    assert res["viterbi"].best_score == pytest.approx(expected, abs=1e-9)
+    assert res["viterbi"].path.tolist() == [0, 1]
+    assert res["smoothing"].defined
+    np.testing.assert_allclose(res["smoothing"].smoothed, [[1, 0], [0, 1]], atol=1e-12)
+    # The optimizer's log-space likelihood agrees. (Objective itself rejects T=2 because
+    # x_1..x_{T-1} is a single, constant value; it uses this same primitive.)
+    from hmmlab.forward import safe_log
+    from hmmlab.inference import log_forward_loglik
+    ll = log_forward_loglik(safe_log(e["pi"]), transition_logs(e["theta"], np.array(e["x"][:-1])),
+                            safe_log(e["B"][:, e["y"]].T))
+    assert ll == pytest.approx(expected, abs=1e-9)
+
+
+def test_log_A_no_epsilon_clipping():
+    """A true structural zero stays -inf; a tiny probability stays finite (no clipping either way)."""
+    lo = transition_logs([0.0, -1.0, 0.0, 0.0], np.array([1000.0, 800.0]))
+    assert np.all(np.isfinite(lo))
+    np.testing.assert_allclose(lo[:, 0, 1], [-1000.0, -800.0], atol=1e-12)
+    m = two_state_binary(0.5, (0.0, 0.1), (0.2, 0.8))
+    assert m.log_transitions(3)[0, 0, 1] == -np.inf
+
+
+def test_hmm_log_A_validation():
+    from hmmlab import HMM
+
+    A = np.array([[0.9, 0.1], [0.2, 0.8]])
+    ok = HMM(pi=[0.5, 0.5], A=A, B=np.eye(2), log_A=np.log(A))
+    np.testing.assert_allclose(ok.log_transitions(3)[1], np.log(A))
+    for bad in (np.log(A)[:1], np.log(A) + 0.1, np.log(A[::-1])):
+        with pytest.raises(ValueError):
+            HMM(pi=[0.5, 0.5], A=A, B=np.eye(2), log_A=bad)
+
+
+def test_inference_api_extreme_covariate():
+    from fastapi.testclient import TestClient
+
+    from backend.main import app
+
+    r = TestClient(app).post("/api/inference", json={
+        "params": {"p_init1": 0.0, "switch01": 0.1, "switch10": 0.1, "emit1_s0": 0.0, "emit1_s1": 1.0},
+        "obs": [0, 1], "covariate": {"x": [1000.0, 0.0], "theta": [0.0, -1.0, 0.0, 0.0]},
+    })
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["possible"] is True
+    assert body["loglik"] == pytest.approx(-1000.0, abs=1e-9)
+    assert body["log_A"][0][0][1] == pytest.approx(-1000.0, abs=1e-9)
+    assert body["viterbi"]["path"] == [0, 1]

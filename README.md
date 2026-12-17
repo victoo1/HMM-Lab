@@ -109,7 +109,11 @@ SPEC.md suggested a stock-index case. Common broad-market index series (for exam
 FRED) carry vendor copyrights that prohibit redistribution, and the deployed demo must not call a
 live API, so the bundled case uses public-domain weather data. `python scripts/fetch_market.py`
 runs the same pipeline on a locally downloaded FRED series for personal exploration; that data is
-gitignored and not used by the app.
+gitignored and not used by the app. The weather case is the primary real-data application. The
+market script is preserved but limited: its sample depends on the download date (not
+reproducible from the repository), it needs network access, it is not covered by tests or CI,
+and in its one recorded run (SP500, 2511 daily returns) EM stopped at max_iter without
+converging. See the script's docstring for details.
 
 ## Limitations
 

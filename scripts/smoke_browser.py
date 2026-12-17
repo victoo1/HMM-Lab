@@ -138,8 +138,20 @@ def main(argv=None) -> int:
                 expect(page.get_by_text("grid computed in")).to_be_visible(timeout=60000)
                 page.screenshot(path=str(args.out / "lab3_cov.png"), full_page=True)
 
+            def lab3_refit_clears_slice():
+                # Review finding: a new fit must discard the previous fit's slice.
+                seed = page.get_by_label("Seed", exact=True).filter(visible=True)
+                seed.fill("616")
+                page.get_by_role("button", name="Simulate & fit").click()
+                expect(page.get_by_text("Computed only on request")).to_be_visible(timeout=60000)
+                expect(page.get_by_text("grid computed in")).to_have_count(0)
+                expect(page.get_by_text("Inputs changed")).to_have_count(0)
+                page.get_by_role("button", name="Compute slice").click()
+                expect(page.get_by_text("grid computed in")).to_be_visible(timeout=60000)
+
             check("lab3: EM fit", lab3_em)
             check("lab3: covariate fit + slice", lab3_cov)
+            check("lab3: refit with new seed clears slice", lab3_refit_clears_slice)
 
         if 4 in labs:
             def lab4():

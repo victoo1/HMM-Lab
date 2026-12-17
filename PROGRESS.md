@@ -19,7 +19,7 @@ All checks below were run by the agent; none are student verification.
 - [x] Forward/Viterbi stepping, Backward reverse stepping, progressive Viterbi traceback — Vitest + smoke
 - [x] CSV upload (observation, optional covariate, optional state), local parsing/validation — `csv.test.ts`
 - [x] Long-upload windowing (30-time window + slider) — unit tests + browser test with a 100-row upload (window shifts 1–30 → 2–31 on ArrowRight)
-- [x] Covariate-driven inference from an upload — API test + browser test (100-row CSV with covariate)
+- [x] Covariate-driven inference from an upload — API test + browser test (100-row CSV with covariate); exact log transitions kept through inference, so x = 1000 gives log L = −1000, not −inf (`tests/test_covariate.py`, review finding 2)
 
 ## §6 Lab 2 — Numerical Computing
 - [x] Naive vs log on same seeded data, T ≤ 5000; first underflow t = 1209 for the T=2000/5000 preset seed 615 — pytest + smoke
@@ -32,6 +32,7 @@ All checks below were run by the agent; none are student verification.
 - [x] EM UI: likelihood traces, iteration slider heatmaps, estimated vs true, decoded vs truth — smoke
 - [x] Covariate fitter: gradient vs finite differences, zero-slope = homogeneous, boundary flags, failure reporting, constant covariate rejected, no truth in signature — `tests/test_covariate.py`
 - [x] Optimization diagnostics: recorded accepted iterates/objectives per start, conditional slice (15×15 default, 31 max) — smoke
+- [x] Slice invalidated by every new fit; pending slice aborted and ignored — `Learning.test.tsx` (fails without the fix) + browser smoke (review finding 1)
 
 ## §8 Lab 4 — Statistical Evaluation
 - [x] CLI with reps/workers, resumable JSONL, SeedSequence(615, spawn_key) — resume verified (0 to run on rerun)
@@ -43,15 +44,17 @@ All checks below were run by the agent; none are student verification.
 - [x] Bundled public-domain NOAA GHCN-Daily snapshot with provenance and fetch script (deviation from the market default: licensing; documented)
 - [x] Precomputed default fit checked equal to a fresh fit — `tests/test_api.py`
 - [x] UI: series, Viterbi regimes, smoothed/filtered probabilities, A/B/π, expected durations (∞ for absorbing), refit by range/threshold — smoke
-- [~] Market pipeline: local-only `scripts/fetch_market.py` ran once (2511 returns); not in the app by design
+- [~] Market pipeline: local-only `scripts/fetch_market.py` ran once (2511 returns, EM stopped at max_iter); preserved, not in the app by design; limitations documented in its docstring and README
 
 ## §10–11 API, verification, release
 - [x] Structured errors, request-ID echo, limits, JSON 404 for /api, SPA fallback with refresh — pytest + curl + smoke
+- [x] EM `truth` validated (shape, probabilities, row sums) before fitting; malformed truth → structured 422, never 500 — 18 parametrized cases (review finding 3)
+- [x] OpenAPI: unique operation ids, no FastAPI warnings, documented 200 and error schemas checked against real responses (review finding 4)
 - [x] Stale-response protection, error/retry, loading — `useRun.test.tsx`, `ModelInference.test.tsx`
-- [x] Browser smoke of all five labs (1440 px) and Lab 1 at 390 px, no console errors
+- [x] Browser smoke of all five labs (1440 px) and Lab 1 at 390 px, no console errors — latest: 12 passed after the review fixes
 - [x] Benchmarks: docs/performance.md (cold 2.45 s; warm preset 3 ms; full-decade weather refit 42 s documented)
 - [x] Streamlit fallback starts (`/_stcore/health` 200) and its tests pass
-- [x] Fresh-clone install/test/build/small study — clean venv, 132 passed, 18 Vitest passed, build OK, 8-fit study (notebook 4i)
+- [x] Fresh-clone install/test/build/small study — clean venv, 132 passed, 18 Vitest passed, build OK, 8-fit study (notebook 4i). Not repeated after the review fixes (no dependency changes); latest local runs: 157 pytest, 20 Vitest
 - [ ] Docker image build (Docker not installed locally); CI not run (nothing pushed)
 - [ ] Public deployment — awaiting student approval
 - [ ] Video recording, AI_USAGE personal verification and reflection, course submission — student actions

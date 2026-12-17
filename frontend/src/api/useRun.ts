@@ -1,5 +1,5 @@
 // Run lifecycle: only the latest run may update result, error or loading state.
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, newRequestId } from "./client";
 
 export interface RunState<T, I> {
@@ -22,6 +22,16 @@ export function useRun<T, I>(fn: (inputs: I, requestId: string, signal: AbortSig
   });
   const latest = useRef<string | null>(null);
   const ctrl = useRef<AbortController | null>(null);
+
+  // On unmount (e.g. a keyed card replaced after a new fit), abort the pending request
+  // and drop its result so nothing computed for the old inputs can arrive later.
+  useEffect(
+    () => () => {
+      latest.current = null;
+      ctrl.current?.abort();
+    },
+    [],
+  );
 
   const run = useCallback(
     async (inputs: I) => {

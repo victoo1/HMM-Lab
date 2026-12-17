@@ -8,6 +8,20 @@ import { NEUTRAL, STATE_COLOR, STATE_SYMBOL, TRUTH_COLOR } from "../lib/colors";
 import { fmtLog, fmtNum, range } from "../lib/format";
 import type { CovariateResponse, EMResponse, HMMParams, SimulateResponse, SliceResponse, TwoStateParams } from "../types/api";
 
+// Each covariate fit response gets its own id. The slice card is keyed by it, so a new
+// fit (new seed, T or separation, or even a repeat) discards the previous slice and
+// aborts any slice request still pending for the previous fit.
+const fitIds = new WeakMap<CovariateResponse, number>();
+let nextFitId = 0;
+function fitId(r: CovariateResponse): number {
+  let id = fitIds.get(r);
+  if (id === undefined) {
+    id = ++nextFitId;
+    fitIds.set(r, id);
+  }
+  return id;
+}
+
 const START_COLORS = ["#14213d", "#00b894", "#6a4ce2", "#f2a600", "#ee7fac", "#008a17", "#ec4647", "#257de0", "#f47230", "#8a93a6"];
 
 export default function Learning() {
@@ -445,7 +459,7 @@ function CovResults({ r }: { r: CovariateResponse }) {
       <Card title="Optimization traces" subtitle="Objective at every accepted iterate, recorded by the optimizer callback (not reconstructed).">
         <Plot data={objData} layout={objLayout} height={280} ariaLabel="Objective value by accepted iteration for each start" />
       </Card>
-      {f.theta && <SliceCard r={r} />}
+      {f.theta && <SliceCard key={fitId(r)} r={r} />}
     </>
   );
 }

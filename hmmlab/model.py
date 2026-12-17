@@ -33,6 +33,10 @@ class HMM:
     pi: np.ndarray  # (K,)
     A: np.ndarray  # (K, K) homogeneous or (T-1, K, K) time-varying
     B: np.ndarray  # (K, M)
+    # Optional exact log transitions, same shape as A. Supplied when the transitions
+    # are computed in log space (covariate model), so that probabilities too small for
+    # float64 (e.g. exp(-1000)) stay possible events in inference instead of log(0).
+    log_A: np.ndarray | None = None
 
     def __post_init__(self) -> None:
         pi = np.asarray(self.pi, dtype=float)
@@ -56,6 +60,20 @@ class HMM:
         _check_prob_array("pi", pi)
         _check_prob_array("A", A)
         _check_prob_array("B", B)
+
+        if self.log_A is not None:
+            log_A = np.asarray(self.log_A, dtype=float)
+            if log_A.shape != A.shape:
+                raise ValueError(f"log_A must have the same shape as A {A.shape}, got {log_A.shape}")
+            if np.any(np.isnan(log_A)) or np.any(log_A == np.inf) or np.any(log_A > 0):
+                raise ValueError("log_A entries must be log probabilities in [-inf, 0]")
+            row_lse = np.logaddexp.reduce(log_A, axis=-1)
+            if not np.allclose(row_lse, 0.0, rtol=0.0, atol=ROW_SUM_TOL):
+                raise ValueError("log_A rows must log-sum-exp to 0")
+            with np.errstate(under="ignore"):
+                if not np.allclose(np.exp(log_A), A, rtol=0.0, atol=ROW_SUM_TOL):
+                    raise ValueError("log_A must equal log(A)")
+            object.__setattr__(self, "log_A", log_A)
 
         # Store validated float copies (frozen dataclass, so bypass __setattr__).
         object.__setattr__(self, "pi", pi)
@@ -85,6 +103,19 @@ class HMM:
                 )
             return self.A
         return np.broadcast_to(self.A, (T - 1, self.n_states, self.n_states))
+
+    def log_transitions(self, T: int) -> np.ndarray:
+        """Return log transition matrices as a (T-1, K, K) array.
+
+        Uses the stored exact ``log_A`` when present; otherwise log(A) with log 0 = -inf.
+        """
+        A = self.transitions(T)
+        if self.log_A is None:
+            with np.errstate(divide="ignore"):
+                return np.log(A)
+        if self.time_varying:
+            return self.log_A
+        return np.broadcast_to(self.log_A, (T - 1, self.n_states, self.n_states))
 
     def check_observations(self, y) -> np.ndarray:
         """Validate an observation sequence and return it as an int array."""

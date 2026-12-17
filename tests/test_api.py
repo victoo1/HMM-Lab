@@ -173,3 +173,102 @@ def test_weather_custom_fit_small_window():
     assert r.json()["n_days"] == 91
     bad = client.post("/api/applications/weather/fit", json={"start": "2030-01-01"})
     assert bad.status_code == 422
+
+
+# ---- EM truth validation (review finding 3): malformed truth is a 422, never a 500
+
+GOOD_TRUTH = {"pi": [0.5, 0.5], "A": [[0.9, 0.1], [0.1, 0.9]], "B": [[0.8, 0.2], [0.2, 0.8]]}
+EM_BASE = {"obs": [0, 1, 1, 0, 1, 0, 0, 1, 1, 1], "K": 2, "M": 2, "n_starts": 1, "max_iter": 5}
+
+
+@pytest.mark.parametrize("name,truth,code", [
+    ("A_dict", {**GOOD_TRUTH, "A": {"a": 1}}, "validation_error"),  # was a 500
+    ("B_3x2", {**GOOD_TRUTH, "B": [[0.5, 0.5]] * 3}, "invalid_truth"),  # was a 500
+    ("A_3x3", {**GOOD_TRUTH, "A": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}, "invalid_truth"),
+    ("A_ragged", {**GOOD_TRUTH, "A": [[1.0], [0.0, 1.0]]}, "invalid_truth"),
+    ("A_empty", {**GOOD_TRUTH, "A": []}, "invalid_truth"),
+    ("B_wrong_M", {**GOOD_TRUTH, "B": [[0.5, 0.3, 0.2], [0.2, 0.3, 0.5]]}, "invalid_truth"),
+    ("A_1d", {**GOOD_TRUTH, "A": [0.5, 0.5]}, "validation_error"),
+    ("A_3d", {**GOOD_TRUTH, "A": [[[0.5, 0.5]] * 2] * 2}, "validation_error"),
+    ("A_none", {**GOOD_TRUTH, "A": None}, "validation_error"),
+    ("A_str", {**GOOD_TRUTH, "A": "x"}, "validation_error"),
+    ("missing_B", {"A": GOOD_TRUTH["A"]}, "validation_error"),
+    ("negative", {**GOOD_TRUTH, "A": [[1.1, -0.1], [0.1, 0.9]]}, "validation_error"),
+    ("row_sum", {**GOOD_TRUTH, "A": [[0.5, 0.1], [0.1, 0.9]]}, "invalid_truth"),
+    ("B_null", {**GOOD_TRUTH, "B": [[None, 0.2], [0.2, 0.8]]}, "validation_error"),
+    ("pi_sum", {**GOOD_TRUTH, "pi": [0.7, 0.7]}, "invalid_truth"),
+    ("pi_len", {**GOOD_TRUTH, "pi": [1.0]}, "invalid_truth"),
+    ("extra_key", {**GOOD_TRUTH, "C": 1}, "validation_error"),
+    ("not_object", [1, 2], "validation_error"),
+])
+def test_em_truth_validation_returns_structured_422(name, truth, code):
+    r = TestClient(app, raise_server_exceptions=False).post("/api/em/fit", json={**EM_BASE, "truth": truth})
+    assert r.status_code == 422, (name, r.status_code, r.text)
+    err = r.json()["error"]
+    assert err["code"] == code and err["message"]
+    assert err["fields"] and any("truth" in f["loc"] for f in err["fields"])
+
+
+def test_em_truth_valid_without_pi_and_with_inferred_M():
+    truth = {"A": GOOD_TRUTH["A"], "B": GOOD_TRUTH["B"]}
+    for body in ({**EM_BASE, "truth": truth}, {**{k: v for k, v in EM_BASE.items() if k != "M"}, "truth": truth}):
+        r = client.post("/api/em/fit", json=body)
+        assert r.status_code == 200, r.text
+        assert "alignment" in r.json()
+
+
+# ---- API contract (review finding 4): documented response schemas and operation ids
+
+def test_openapi_operation_ids_unique_and_no_warnings():
+    import collections
+    import warnings
+
+    from backend.main import app as fresh
+
+    fresh.openapi_schema = None
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # FastAPI warns on duplicate operation ids
+        spec = fresh.openapi()
+    ids = collections.Counter(op["operationId"] for ops in spec["paths"].values() for op in ops.values())
+    assert ids and max(ids.values()) == 1, ids
+    assert "/api/{rest}" not in spec["paths"]  # the JSON-404 fallback is not an operation
+    for path, ops in spec["paths"].items():
+        for method, op in ops.items():
+            assert "200" in op["responses"], (method, path)
+            for status, resp in op["responses"].items():
+                if status != "200":
+                    ref = resp["content"]["application/json"]["schema"]["$ref"]
+                    assert ref.endswith("/ErrorResponse"), (method, path, status)
+
+
+def test_documented_response_schemas_match_real_responses():
+    from backend import responses as R
+
+    def check(model, resp):
+        assert resp.status_code == 200, resp.text
+        model.model_validate(resp.json())
+
+    check(R.HealthResponse, client.get("/api/health"))
+    sim = client.post("/api/simulate", json={"params": PRESET, "T": 30, "seed": 1})
+    check(R.SimulateResponse, sim)
+    check(R.InferenceResponse, client.post("/api/inference", json={"params": PRESET, "obs": [0, 1, 1]}))
+    impossible = {**PRESET, "emit1_s0": 0.0, "emit1_s1": 0.0}
+    r = client.post("/api/inference", json={"params": impossible, "obs": [1]})
+    check(R.InferenceResponse, r)
+    assert r.json()["loglik"] is None
+    check(R.StabilityResponse, client.post("/api/stability", json={"params": PRESET, "T": 1500, "seed": 615}))
+    check(R.EMResponse, client.post("/api/em/fit", json={"obs": sim.json()["obs"], "K": 2, "n_starts": 1, "max_iter": 5}))
+    check(R.EMResponse, client.post("/api/em/fit", json={"obs": sim.json()["obs"], "K": 2, "n_starts": 1, "max_iter": 5,
+                                                         "truth": GOOD_TRUTH}))
+    cov = client.post("/api/covariate/fit", json={"T": 100, "separation": "high", "seed": 3})
+    check(R.CovariateResponse, cov)
+    c = cov.json()
+    check(R.SliceResponse, client.post("/api/optimization/slice", json={
+        "x": c["x"], "obs": c["obs"], "separation": "high", "theta": c["fit"]["theta"], "pair": [0, 1], "n": 3, "span": 1}))
+    check(R.StudyResponse, client.get("/api/study"))
+    check(R.ApplicationResponse, client.get("/api/applications/weather"))
+    check(R.ApplicationResponse, client.post("/api/applications/weather/fit", json={
+        "n_starts": 1, "max_iter": 20, "tol": 1e-4, "start": "2024-01-01", "end": "2024-03-31"}))
+    err = client.post("/api/simulate", json={"T": -1})
+    assert err.status_code == 422
+    R.ErrorResponse.model_validate(err.json())

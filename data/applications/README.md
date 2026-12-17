@@ -33,4 +33,4 @@ tol 1e-4, full range, threshold 0 mm). Regenerate with
 
 ## local/
 
-Gitignored. `scripts/fetch_market.py` saves FRED index downloads here for local exploration only.
+Gitignored. `scripts/fetch_market.py` saves FRED index downloads here for local exploration only. These files are not reproducible from the repository (FRED serves a recent window that moves with the retrieval date) and are not used by tests, CI or the app; limitations are listed in the script's docstring.

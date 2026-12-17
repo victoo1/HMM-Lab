@@ -37,7 +37,7 @@ class BackwardTrace:
 def backward(model: HMM, y) -> BackwardTrace:
     y = model.check_observations(y)
     T, K = y.size, model.n_states
-    log_A = safe_log(model.transitions(T))
+    log_A = model.log_transitions(T)
     log_emit = _log_emissions(model, y)
 
     log_beta = np.empty((T, K))
@@ -84,7 +84,7 @@ class ViterbiTrace:
 def viterbi(model: HMM, y) -> ViterbiTrace:
     y = model.check_observations(y)
     T, K = y.size, model.n_states
-    log_A = safe_log(model.transitions(T))
+    log_A = model.log_transitions(T)
     log_emit = _log_emissions(model, y)
 
     log_delta = np.empty((T, K))

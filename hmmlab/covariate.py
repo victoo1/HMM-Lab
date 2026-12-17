@@ -80,10 +80,13 @@ def covariate_model(theta, x, pi=DEFAULT_PI, B=None, separation="high") -> HMM:
     x = np.asarray(x, dtype=float)
     if x.size < 2:
         return HMM(pi=pi, A=np.eye(2), B=B)
-    A = transition_matrices(theta, x[:-1])
-    # renormalize away rounding so validation sees exact stochastic rows
+    log_A = transition_logs(theta, x[:-1])
+    # Keep the exact log transitions for inference: exp() can underflow a finite log
+    # probability (e.g. log_sigmoid(-1000)) to 0, which would make a possible sequence
+    # look impossible. A (renormalized against rounding) is kept for display/simulation.
+    A = np.exp(log_A)
     A = A / A.sum(axis=2, keepdims=True)
-    return HMM(pi=pi, A=A, B=B)
+    return HMM(pi=pi, A=A, B=B, log_A=log_A)
 
 
 def simulate_covariate(T: int, seed, theta=DEFAULT_TRUTH, pi=DEFAULT_PI, separation="high"):

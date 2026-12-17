@@ -29,6 +29,7 @@ from hmmlab import application, covariate, simulate, stability, two_state_binary
 from hmmlab.em import align_states, apply_alignment, fit_em, model_from_params, relabel_path
 from hmmlab.inference import infer_all
 
+from . import responses as R
 from . import schemas as S
 from .serialize import arr, num
 
@@ -37,7 +38,14 @@ DIST = Path(os.environ.get("HMMLAB_DIST", ROOT / "frontend" / "dist"))
 STUDY_DIR = ROOT / "data" / "monte_carlo"
 MAX_CONCURRENT = int(os.environ.get("HMMLAB_MAX_CONCURRENT", "2"))
 
-app = FastAPI(title="HMM Lab API", version="1.0.0", docs_url="/api/docs", openapi_url="/api/openapi.json")
+
+def _operation_id(route) -> str:
+    """Stable, readable OpenAPI operation ids: the handler name without the _ep suffix."""
+    return route.name.removesuffix("_ep")
+
+
+app = FastAPI(title="HMM Lab API", version="1.0.0", docs_url="/api/docs", openapi_url="/api/openapi.json",
+              generate_unique_id_function=_operation_id)
 _slots = threading.BoundedSemaphore(MAX_CONCURRENT)
 
 
@@ -112,12 +120,12 @@ def _value_error(err: ValueError, code="invalid_input"):
 
 # ------------------------------------------------------------------ endpoints
 
-@app.get("/api/health")
+@app.get("/api/health", responses=R.docs(R.HealthResponse))
 def health(request: Request):
     return ok(request, {"status": "ok", "frontend_built": (DIST / "index.html").exists()})
 
 
-@app.post("/api/simulate")
+@app.post("/api/simulate", responses=R.docs(R.SimulateResponse, 422))
 def simulate_ep(req: S.SimulateRequest, request: Request):
     model = _model(req.params)
     states, obs = simulate(model, req.T, req.seed)
@@ -130,7 +138,7 @@ def inference_payload(model, obs) -> dict:
     res = infer_all(model, obs)
     f, b, sm, v = res["forward"], res["backward"], res["smoothing"], res["viterbi"]
     with np.errstate(divide="ignore"):
-        log_A = np.log(model.transitions(T))
+        log_A = model.log_transitions(T)
         log_pi = np.log(model.pi)
     return {
         "T": T,
@@ -150,7 +158,7 @@ def inference_payload(model, obs) -> dict:
     }
 
 
-@app.post("/api/inference")
+@app.post("/api/inference", responses=R.docs(R.InferenceResponse, 422, 503))
 def inference_ep(req: S.InferenceRequest, request: Request):
     if req.covariate is not None:
         try:
@@ -166,7 +174,7 @@ def inference_ep(req: S.InferenceRequest, request: Request):
         return ok(request, inference_payload(model, req.obs))
 
 
-@app.post("/api/stability")
+@app.post("/api/stability", responses=R.docs(R.StabilityResponse, 422, 503))
 def stability_ep(req: S.StabilityRequest, request: Request):
     model = _model(req.params)
     if req.obs is not None:
@@ -198,9 +206,40 @@ def stability_ep(req: S.StabilityRequest, request: Request):
     })
 
 
-@app.post("/api/em/fit")
+def _validate_truth(truth: S.TruthParams, K: int, M: int):
+    """Check truth dimensions and probabilities before fitting; return (A, B) arrays or raise 422."""
+    def bad(field: str, msg: str):
+        return ApiError(422, "invalid_truth", f"truth.{field}: {msg}",
+                        [{"loc": ["body", "truth", field], "msg": msg}])
+
+    def matrix(field: str, rows, n_cols: int, what: str):
+        if len(rows) != K or any(len(r) != n_cols for r in rows):
+            shape = f"{len(rows)} rows with lengths {sorted({len(r) for r in rows})}"
+            raise bad(field, f"must be a {K} x {n_cols} {what} (K={K}, M={M}); got {shape}")
+        m = np.asarray(rows, dtype=float)
+        sums = m.sum(axis=1)
+        if not np.allclose(sums, 1.0, rtol=0.0, atol=1e-6):
+            raise bad(field, f"each row must sum to 1 (got {[round(float(v), 6) for v in sums]})")
+        return m
+
+    A = matrix("A", truth.A, K, "transition matrix")
+    B = matrix("B", truth.B, M, "emission matrix")
+    if truth.pi is not None:
+        if len(truth.pi) != K:
+            raise bad("pi", f"must have length K={K}; got {len(truth.pi)}")
+        if abs(sum(truth.pi) - 1.0) > 1e-6:
+            raise bad("pi", f"must sum to 1 (got {round(sum(truth.pi), 6)})")
+    return A, B
+
+
+@app.post("/api/em/fit", responses=R.docs(R.EMResponse, 422, 503))
 def em_fit_ep(req: S.EMRequest, request: Request):
     t0 = time.perf_counter()
+    truth_AB = None
+    if req.truth is not None and min(req.obs) >= 0:  # bad obs are reported by fit_em
+        # Validate before the (expensive) fit; malformed truth is a client error, never a 500.
+        M_eff = req.M if req.M is not None else max(req.obs) + 1
+        truth_AB = _validate_truth(req.truth, req.K, M_eff)
     try:
         with heavy():
             res = fit_em(req.obs, K=req.K, M=req.M, n_starts=req.n_starts, max_iter=req.max_iter, tol=req.tol,
@@ -219,12 +258,9 @@ def em_fit_ep(req: S.EMRequest, request: Request):
         out["decoded"] = None if decoded is None else decoded.tolist()
         out["smoothed"] = arr(inf["smoothing"].smoothed)
         # Truth is used only here, after fitting, for display alignment.
-        if req.truth is not None:
-            try:
-                A_t, B_t = np.asarray(req.truth["A"], float), np.asarray(req.truth["B"], float)
-                perm = align_states(est["A"], est["B"], A_t, B_t)
-            except (KeyError, ValueError) as err:
-                raise ApiError(422, "invalid_truth", f"truth must contain A and B matching K: {err}") from err
+        if truth_AB is not None:
+            A_t, B_t = truth_AB
+            perm = align_states(est["A"], est["B"], A_t, B_t)
             out["alignment"] = {
                 "perm": perm.tolist(),
                 "cost": "squared Frobenius distance of B and A after relabelling (exhaustive over permutations)",
@@ -236,7 +272,7 @@ def em_fit_ep(req: S.EMRequest, request: Request):
     return ok(request, out)
 
 
-@app.post("/api/covariate/fit")
+@app.post("/api/covariate/fit", responses=R.docs(R.CovariateResponse, 422, 503))
 def covariate_fit_ep(req: S.CovariateFitRequest, request: Request):
     simulated = req.x is None
     try:
@@ -270,7 +306,7 @@ def covariate_fit_ep(req: S.CovariateFitRequest, request: Request):
     })
 
 
-@app.post("/api/optimization/slice")
+@app.post("/api/optimization/slice", responses=R.docs(R.SliceResponse, 422, 503))
 def slice_ep(req: S.SliceRequest, request: Request):
     t0 = time.perf_counter()
     try:
@@ -297,7 +333,7 @@ def _read_study(name: str):
             "metadata": json.loads((d / "metadata.json").read_text(encoding="utf-8")), "records": slim}
 
 
-@app.get("/api/study")
+@app.get("/api/study", responses=R.docs(R.StudyResponse, 404))
 def study_ep(request: Request):
     full, pilot = _read_study("full"), _read_study("pilot")
     if full is None and pilot is None:
@@ -306,7 +342,8 @@ def study_ep(request: Request):
                         "truth": dict(zip(covariate.THETA_NAMES, covariate.DEFAULT_TRUTH.tolist()))})
 
 
-@app.get("/api/study/records.csv")
+@app.get("/api/study/records.csv", response_class=FileResponse,
+         responses={200: {"content": {"text/csv": {}}, "description": "one row per replicate"}, **R.docs(None, 404)})
 def study_csv(request: Request):
     p = STUDY_DIR / "full" / "records.csv"
     if not p.exists():
@@ -314,7 +351,7 @@ def study_csv(request: Request):
     return FileResponse(p, media_type="text/csv", filename="hmmlab_monte_carlo_records.csv")
 
 
-@app.get("/api/applications/weather")
+@app.get("/api/applications/weather", responses=R.docs(R.ApplicationResponse))
 def weather_default(request: Request):
     try:
         out = application.default_fit()
@@ -323,7 +360,7 @@ def weather_default(request: Request):
     return ok(request, {**out, "provenance": application.provenance(), "precomputed": True})
 
 
-@app.post("/api/applications/weather/fit")
+@app.post("/api/applications/weather/fit", responses=R.docs(R.ApplicationResponse, 422, 503))
 def weather_fit(req: S.ApplicationFitRequest, request: Request):
     try:
         with heavy():
@@ -335,7 +372,8 @@ def weather_fit(req: S.ApplicationFitRequest, request: Request):
     return ok(request, {**out, "provenance": application.provenance(), "precomputed": False})
 
 
-@app.api_route("/api/{rest:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
+# JSON 404 for unknown /api paths; an error fallback, not an operation, so not in the schema.
+@app.api_route("/api/{rest:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH"], include_in_schema=False)
 def api_not_found(rest: str, request: Request):
     raise ApiError(404, "not_found", f"No API endpoint /api/{rest}")
 

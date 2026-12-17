@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -78,6 +78,20 @@ class StabilityRequest(Strict):
     obs: list[int] | None = Field(None, max_length=MAX_T_STABILITY, description="use these instead of simulating")
 
 
+ProbValue = Annotated[float, Field(ge=0.0, le=1.0, allow_inf_nan=False)]
+
+
+class TruthParams(Strict):
+    """Known generating parameters, used only after fitting for label alignment.
+
+    Shapes and row sums are checked against K and M in the handler, before fitting.
+    """
+
+    pi: list[ProbValue] | None = Field(None, description="length K; optional")
+    A: list[list[ProbValue]] = Field(description="K x K transition matrix, rows sum to 1")
+    B: list[list[ProbValue]] = Field(description="K x M emission matrix, rows sum to 1")
+
+
 class EMRequest(Strict):
     obs: list[int] = Field(min_length=1, max_length=MAX_T_EM)
     K: int = Field(2, ge=1, le=MAX_K)
@@ -88,7 +102,7 @@ class EMRequest(Strict):
     seed: int = Field(0, ge=0, le=2**32 - 1)
     learn_pi: bool = True
     pi_fixed: list[float] | None = None
-    truth: dict | None = Field(None, description="optional {pi,A,B}; used only after fitting for label alignment")
+    truth: TruthParams | None = Field(None, description="optional {pi,A,B}; used only after fitting for label alignment")
     true_states: list[int] | None = Field(None, description="optional; used only after fitting for display")
 
 

@@ -61,7 +61,7 @@ def forward(model: HMM, y) -> ForwardTrace:
     """Run the Forward algorithm and return a full trace."""
     y = model.check_observations(y)
     T, K = y.size, model.n_states
-    log_A = safe_log(model.transitions(T))  # (T-1, K, K)
+    log_A = model.log_transitions(T)  # (T-1, K, K)
     log_emit = _log_emissions(model, y)
 
     log_alpha = np.empty((T, K))
@@ -92,7 +92,7 @@ def forward_loglik(model: HMM, y) -> float:
     """Likelihood-only Forward pass (no trace); intended for optimization."""
     y = model.check_observations(y)
     T = y.size
-    log_A = safe_log(model.transitions(T))
+    log_A = model.log_transitions(T)
     log_emit = _log_emissions(model, y)
     a = safe_log(model.pi) + log_emit[0]
     for t in range(1, T):
