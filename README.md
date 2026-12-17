@@ -1,65 +1,133 @@
 # HMM Lab
 
-Interactive hidden Markov model explorer for BIOSTAT 615 (see [SPEC.md](SPEC.md)).
+An interactive statistical computing laboratory for hidden Markov models, built for BIOSTAT 615
+(Track A, interactive web application). Users simulate data, step through dynamic programming,
+see why log-space computation matters, estimate parameters, evaluate an estimator by Monte Carlo
+and apply the same code to real observations. The specification is [SPEC.md](SPEC.md).
 
-**Status:** early. The repository has two-state binary simulation with a seed, the log-space Forward algorithm and a minimal Streamlit app. Backward, Smoothing, Viterbi and the clickable trellis are not built yet.
+**Deployment status:** not deployed. A Dockerfile and Render blueprint are included, but the
+image has not been built (Docker is not installed on the development machine) and nothing has been
+pushed or deployed. The reproducible local launch below is the tested way to run the app.
 
-## Setup
+| Lab | What it does |
+|---|---|
+| 1. Model & Inference | Two-state binary HMM: preset, seeded simulation or CSV upload (optional covariate). Forward, Backward, Smoothing and Viterbi on a clickable React Flow trellis; one selection links trellis, table, plots and a KaTeX recurrence with the actual trace numbers. Forward/Backward stepping, progressive Viterbi traceback. |
+| 2. Numerical Computing | Naive probability-space Forward vs log-space Forward on the same seeded data (T ≤ 5000): first subnormal, first underflow, and mathematical zeros distinguished from underflow. Worked log-sum-exp example. |
+| 3. Learning & Optimization | Multi-start Baum–Welch EM (likelihood traces, iteration slider over parameter heatmaps, post-hoc label alignment, decoded states). Covariate-dependent transitions fitted by L-BFGS-B with an exact gradient: true vs fitted switching curves, recorded iterates per start, boundary flags, conditional likelihood slice on request. |
+| 4. Statistical Evaluation | Committed 2 × 2 Monte Carlo study (T ∈ {100, 500} × low/high emission separation, 100 replicates each, 400 fits): bias, RMSE, failure and boundary rates with denominators, distributions, diagnostics, CSV download. |
+| 5. Real-world Application | Ten years (2015–2024) of daily precipitation at the University of Michigan NOAA station, encoded wet/dry and fitted with the shared EM engine: regimes, smoothed and filtered probabilities, Viterbi path, transition/emission estimates, expected durations, refits by date range and wet-day threshold. |
 
-Requires Python 3.10+.
+![Lab 1](docs/screenshots/lab1.png)
+
+More screenshots: [Lab 2](docs/screenshots/lab2.png) · [Lab 3](docs/screenshots/lab3.png) ·
+[Lab 4](docs/screenshots/lab4.png) · [Lab 5](docs/screenshots/lab5.png). They were captured by the
+automated browser smoke test of the production build (`scripts/smoke_browser.py`).
+
+## Architecture
+
+```text
+frontend/   React 19 + TypeScript + Vite + Tailwind CSS 4, React Flow (trellis), Plotly.js, KaTeX
+backend/    FastAPI app: Pydantic schemas with limits, request IDs, structured errors, SPA serving
+hmmlab/     Framework-independent statistical engine (NumPy/SciPy), shared by API, scripts, tests
+  forward.py, inference.py   log-space Forward, Backward, Smoothing, Viterbi (+ traces)
+  em.py                      Baum–Welch EM, multi-start, label alignment
+  covariate.py               logistic covariate transitions, L-BFGS-B fitter, likelihood slice
+  stability.py               naive vs log Forward comparison
+  study.py, application.py   Monte Carlo study logic; precipitation application
+experiments/ Monte Carlo CLI (resumable, parallel) and summarizer
+data/        monte_carlo/{full,pilot} results; applications/ NOAA snapshot + provenance
+scripts/     data retrieval, benchmark, browser smoke test
+app.py       original Streamlit prototype (kept as a local fallback)
+```
+
+One production service: FastAPI serves `/api/*` and the compiled React app from the same origin.
+All HMM computation runs in native Python; nothing is ported to JavaScript. CPU-heavy endpoints run
+in FastAPI's threadpool with a bound on concurrent heavy requests. Every response echoes a request
+ID; the frontend lets only the latest run update a page and keeps the previous result visible
+(and labelled) while inputs are edited. Non-finite numbers are sent as `null` with explicit status
+fields (`possible`, `filtered_defined`, `defined`), never as invalid JSON.
+
+## Install and run locally
+
+Requirements: Python 3.13 (3.10+ should work), Node.js 22+ (developed with 26.15).
 
 ```bash
-python -m pip install -r requirements.txt
+python -m venv .venv
+.venv/bin/pip install -r requirements.txt        # Windows: .venv\Scripts\pip ...
+cd frontend && npm ci && npm run build && cd ..
+.venv/bin/python -m uvicorn backend.main:app --port 8000
+# open http://127.0.0.1:8000
 ```
 
-## Run the app
+Development with hot reload: run uvicorn as above, then `cd frontend && npm run dev` and open
+http://127.0.0.1:5173 (Vite proxies `/api` to port 8000). API docs: http://127.0.0.1:8000/api/docs.
 
-From the repository root:
+Docker (not built or tested locally): `docker build -t hmmlab . && docker run -p 8000:8000 hmmlab`.
+Render: `render.yaml` describes a single free Docker web service with `/api/health` as health check.
+
+Streamlit fallback (the first prototype: simulation and Forward only):
+`python -m streamlit run app.py`.
+
+## Tests
 
 ```bash
-python -m streamlit run app.py
+python -m pytest -q                       # engine, API, study and Streamlit app tests
+cd frontend && npm run typecheck && npm test
+python scripts/smoke_browser.py --out /tmp/shots   # needs the server running and Chrome installed
 ```
 
-1. Set the model parameters, sequence length (1–30) and seed in the sidebar.
-2. Click **Simulate**.
+`pytest.ini` turns warnings into errors. Engine tests check every algorithm against exhaustive
+enumeration of hidden paths (T ≤ 8, homogeneous and time-varying, K = 3, ties, T = 1, impossible
+sequences), EM updates against enumerated expected counts, the covariate gradient against finite
+differences, and the scan-based Forward–Backward against the sequential recursion. CI
+(`.github/workflows/ci.yml`) runs Python tests, a 2-replicate study, frontend typecheck/tests/build
+and a Docker build with container smoke checks; it has not run yet because nothing has been pushed.
 
-The app then shows:
-
-- the observations, with an optional reveal of the true hidden states
-- the Forward log likelihood
-- a plot and table of the filtered state probabilities
-
-Edits in the sidebar are pending until you click **Simulate**. Until then, the displayed results keep the parameters that generated them. Showing or hiding the hidden states does not regenerate the sequence.
-
-## Run tests
-
-From the repository root:
+## Reproduce the Monte Carlo study
 
 ```bash
-python -m pytest
+python experiments/run_monte_carlo.py --reps 100 --workers 8 --out data/monte_carlo/full
+python experiments/summarize.py data/monte_carlo/full
 ```
 
-`tests/test_app.py` drives the app headlessly with Streamlit's `AppTest`.
+Replicate r of scenario s uses `numpy.random.SeedSequence(615, spawn_key=(s, r))`, so results do
+not depend on worker count or order. Re-running the same command resumes and skips finished
+replicates. The committed full study (400 records, 400 converged) took 30.3 s with 8 workers;
+`data/monte_carlo/pilot` holds a separate 40-fit pilot whose estimates equal the first 10 replicates
+of the full study. A small reproduction: `--reps 2 --out /tmp/mc`.
 
-## Usage
+## Real data: provenance
 
-```python
-from hmmlab import two_state_binary, simulate, forward
+NOAA NCEI Global Historical Climatology Network – Daily, station USC00200230 (ANN ARBOR U OF MICH,
+MI US), 2015-01-01 to 2024-12-31, retrieved 2026-12-16 from
+https://www.ncei.noaa.gov/data/global-historical-climatology-network-daily/access/USC00200230.csv.
+GHCN-Daily is a U.S. Government work distributed without use or redistribution restrictions;
+please cite Menne et al. (2012), doi:10.7289/V5D21VHZ. Rebuild with `python scripts/fetch_weather.py`
+(details and checks in [data/applications/README.md](data/applications/README.md)).
 
-# P(S1=1)=0.5, switch probs (0->1, 1->0)=(0.1, 0.1), P(Y=1|S=0,1)=(0.2, 0.8)
-model = two_state_binary(0.5, (0.1, 0.1), (0.2, 0.8))
-states, obs = simulate(model, T=12, seed=615)   # same seed -> same output
-trace = forward(model, obs)
-trace.loglik      # log P(y_1:T)
-trace.log_alpha   # (T, K) log P(y_1:t, S_t=j); row 0 is UI time 1
-trace.filtered    # (T, K) P(S_t=j | y_1:t)
-```
+SPEC.md suggested a stock-index case. Common broad-market index series (for example S&P 500 via
+FRED) carry vendor copyrights that prohibit redistribution, and the deployed demo must not call a
+live API, so the bundled case uses public-domain weather data. `python scripts/fetch_market.py`
+runs the same pipeline on a locally downloaded FRED series for personal exploration; that data is
+gitignored and not used by the app.
 
-## Layout
+## Limitations
 
-- `app.py` is the Streamlit app. It only displays results and calls the `hmmlab` functions.
-- `hmmlab/model.py` defines the `HMM` container and validation, the `two_state_binary` builder and the example preset.
-- `hmmlab/simulate.py` runs seeded simulation.
-- `hmmlab/forward.py` has the Forward algorithm with a full trace (`forward`) and a likelihood-only version (`forward_loglik`).
-- `tests/test_forward.py` checks Forward against brute-force enumeration of all hidden paths for T ≤ 8. It also covers edge cases, simulation and input validation.
-- `tests/test_app.py` has the app tests: committed state, persistence and pending edits.
+- Not deployed; the Docker image and CI workflow are untested.
+- Lab 1 inference is for the two-state binary model; the engine and EM support general K and M,
+  but the UI fits K = 2 only (the weather refit API also accepts K = 3; the UI does not expose it).
+- Covariate fitting estimates only the four transition coefficients, with π and emissions fixed
+  at known values, as specified.
+- The weather model is a homogeneous two-state HMM on a binary encoding: it ignores rainfall
+  amounts and seasonality, and smoothing is retrospective, not a forecast. One fitted regime has
+  P(wet) ≈ 0.001, so the hidden state is nearly determined by each day's observation.
+- A full-decade weather refit takes about 42 s ([docs/performance.md](docs/performance.md)); the
+  default fit is precomputed.
+- The Streamlit app is the earlier prototype and covers only simulation and Forward filtering.
+
+## How this was built
+
+The project was developed with AI coding agents under the student's direction; see
+[AI_USAGE.md](AI_USAGE.md) and the contemporaneous log in [docs/agent-notebook.md](docs/agent-notebook.md).
+
+License: MIT ([LICENSE](LICENSE)).

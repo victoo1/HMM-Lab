@@ -118,6 +118,35 @@ The student then supplied the course documentation rubric. Codex preserved the f
 - Preset model, T=5000, seed 615: naive prefix first subnormal at UI t=1134, first 0.0 at t=1209 where the stable log likelihood is −751.54.
 - `.venv/Scripts/python.exe -m pytest -q -W error` → **108 passed in 21.10s**.
 
+### 4f. Real-data decision and backend (M2, Lab 5 data)
+
+- **Decision (agent, flagged for the student):** SPEC §9 suggests a broad-market index. FRED's SP500/DJIA/NASDAQ series carry vendor copyright notices that prohibit redistribution, and SPEC forbids a live API at runtime, so the agent bundled public-domain NOAA GHCN-Daily precipitation for station USC00200230 (ANN ARBOR U OF MICH), 2015–2024, and wrote `scripts/fetch_market.py` as a local-only, gitignored market example. Checked: 3,653 days, no missing PRCP, 507 trace days, no quality flags.
+- **Performance wrong turn:** first real-data EM (5 starts, T=3653) took 84 s and hit max_iter=500. The agent replaced the trace-free Forward–Backward with a log-semiring prefix scan expecting a large speedup; it was *slower* (117 s). Profiling showed the batched `logaddexp.reduce` costs as much as the loop. An elementwise accumulation variant helped about 2×. The scan was kept because tests show it equals the loop (rtol 1e-11), but the real gain was modest. The remaining slowness is genuine: one emission probability drifts toward 0 (0.067 → 0.0028 over 500 iterations), where EM converges sublinearly. Resolution: tol 1e-4 for the application, precomputed default fit with a test that it equals a fresh fit.
+- Default fit: start 0 converged at iteration 618 (ℓ = −2437.2804); start 1 stopped at iteration 8 at ℓ = −2523.44 (a poor stationary point), which the UI shows as an argument for multiple starts.
+- `backend/`: Pydantic schemas with limits, request-ID echo, structured 404/422/500 JSON, bounded concurrency for heavy endpoints, SPA fallback. `tests/test_api.py` parses responses with a strict JSON parser that rejects NaN/Infinity.
+- A third-party DeprecationWarning from Starlette's TestClient failed `-W error`; the agent added `pytest.ini` with `filterwarnings = error` plus one targeted ignore.
+- `.venv/Scripts/python.exe -m pytest -q` → **132 passed in 34.13s**.
+
+### 4g. Frontend and Lab 1 (M3)
+
+- Installed packages turned out to be newer than the agent's training knowledge (React Flow 13, TypeScript 7, Vite 8, Vitest 5); APIs were checked in `node_modules` type definitions rather than assumed.
+- Type error: `@types/plotly.js-dist-min` conflicted with types now bundled in `plotly.js-dist-min` 4.x. The agent removed the `@types` package.
+- Early production smoke (SPEC §13): FastAPI served `/model`, `/learning`, `/application/` (SPA fallback), assets and a JSON 404 for `/api/nope`; warm preset inference 3 ms over curl.
+- Browser checks: Playwright 1.66 installed in the venv, driving the locally installed Chrome (`scripts/smoke_browser.py`). First Lab 1 run: 4/5 passed. The failure was the test, not the app: a union locator matched several elements. A second failure came from Python reading UTF-8 source files with the Windows default **GBK** codec while patching; every project file read/write now specifies UTF-8.
+- Screenshot review found the selected trellis node scrolled out of view for T=12; fixed with scroll-into-view.
+- **Git mistake:** the original `.gitignore` had no trailing newline, so the appended `frontend/node_modules/` fused with `.env`, and `node_modules` was committed. The agent caught it in the commit output, fixed `.gitignore` and amended its own unpushed commit (`git show --stat HEAD | grep -c node_modules` → 0).
+
+### 4h. Labs 2–5, frontend tests, release preparation
+
+- Full browser smoke, first run: 8/10. Both failures were over-broad text locators (case-insensitive substring matches). The agent also noticed that the Lab 3 slice check passed without computing a slice (it waited for a card title), and tightened it to wait for "grid computed in". Final: **10 passed, 0 failed, no console errors** at 1440 px; Lab 1 also 5/5 at 390 px.
+- **Misleading figure caught in screenshot review:** Lab 4 captions said boundary hits were orange, but Plotly box traces ignore per-point color arrays, so every point was navy. The plot was rebuilt with separate scatter traces; the screenshot confirmed orange diamonds at ±8.
+- The Lab 4 discussion text was initially a hard-coded claim ("both length and separation reduce error"). It is now generated from the committed summary (mean RMSE: T100 low 5.011 → T500 low 2.465; T100 high 1.526 → T500 high 0.338).
+- The Lab 5 screenshot showed the smoothed probability jumping with each observation. Reason: regime 0 has P(wet) = 0.0012, so the state is nearly determined by the observation. A data-driven note now explains this in the UI and the README.
+- Vitest: 18 tests (selection, CSV, `useRun` stale success/stale error/retry, Lab 1 preset/view switching/keyboard/traceback/error-retry, LSE). Auto-cleanup needed `globals: true`. Observed quirk: the first Vitest run after editing `vite.config.ts` failed to collect suites (`Cannot read properties of undefined (reading 'config')`); immediate reruns and a cold-cache run passed. Cause not determined.
+- Benchmark (`scripts/benchmark.py` → docs/performance.md): cold start 2.45 s; warm preset inference 0.003 s; EM T=500 0.557 s; covariate T=500 0.108–0.137 s; slice 15×15 0.490 s; one-year weather refit 1.909 s; full-decade weather refit 41.8 s (single run, slow case documented).
+- Streamlit fallback: `streamlit run app.py --server.headless true` → `/_stcore/health` 200.
+- Not done by the agent: Docker build (Docker not installed), CI run, deployment, push (approval required).
+
 ## Template for the next entry
 
 - Date, tool, model if visible, task and short prompt excerpt or labeled summary

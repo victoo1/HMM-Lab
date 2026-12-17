@@ -1,36 +1,57 @@
 # PROGRESS.md — checklist keyed to SPEC.md
 
-Legend: [x] implemented and verified · [~] implemented, verification partial · [ ] not done · [-] deferred
+Legend: [x] implemented and verified (evidence given) · [~] implemented, verification partial · [ ] not done · [-] deferred.
+All checks below were run by the agent; none are student verification.
 
 ## Baseline (2026-12-16 21:10 ET)
 - [x] 36 existing tests pass (`& "$HOME/anaconda3/python.exe" -m pytest -q` → 36 passed in 6.59s)
 
 ## §4 Shared statistical contract
-- [x] Forward (pre-existing, enumeration-tested)
-- [ ] Backward, Smoothing, Viterbi with traces
-- [ ] JSON-safe encoding (null + masks)
+- [x] Forward, Backward, Smoothing, Viterbi in log space with traces — `tests/test_inference.py` (enumeration, T ≤ 8, time-varying, K=3, ties, T=1, impossible, unreachable)
+- [x] Likelihood-only Forward; scan-based trace-free Forward–Backward equal to the loop
+- [x] JSON-safe encoding (null + status/masks) — `tests/test_api.py::test_impossible_sequence_is_json_safe_with_status` (strict JSON parse)
 
 ## §5 Lab 1 — Model & Inference
-- [ ] API: simulate, inference
-- [ ] Trellis, linked selection, KaTeX recurrences, plots
-- [ ] CSV upload with covariate, windowing for long uploads
-- [ ] Backward reverse stepping, Viterbi progressive traceback
+- [x] Preset opens at t=1, state 1 in Smoothing view; filtering 0.2000 vs smoothing 0.6245 — Vitest + browser smoke
+- [x] Simulation (T 1–30, seed), reveal truth labelled "simulated truth"
+- [x] Linked selection: trellis click, table cell, plot click, arrow keys; persists across views — Vitest + smoke
+- [x] KaTeX recurrences with actual trace values, boundary explanations
+- [x] Forward/Viterbi stepping, Backward reverse stepping, progressive Viterbi traceback — Vitest + smoke
+- [x] CSV upload (observation, optional covariate, optional state), local parsing/validation — `csv.test.ts`
+- [~] Long-upload windowing (30-time window + slider) — implemented; covered by unit tests of window logic, not by a browser test with a long upload
+- [~] Covariate-driven inference from an upload — API test only, no browser test
 
 ## §6 Lab 2 — Numerical Computing
-- [ ] Naive vs log Forward, underflow detection, impossible vs underflow
+- [x] Naive vs log on same seeded data, T ≤ 5000; first underflow t = 1209 for the T=2000/5000 preset seed 615 — pytest + smoke
+- [x] Impossible sequence distinguished (first true zero t = 3) — pytest
+- [x] Worked LSE example
 
 ## §7 Lab 3 — Learning & Optimization
-- [ ] Baum–Welch EM, multi-start, label alignment
-- [ ] Covariate HMM + L-BFGS-B fitter
-- [ ] Optimization diagnostics: iterates, conditional slice
+- [x] EM: expected-count update vs enumeration, monotonicity, zero-count row retention, fixed π, failure, max_iter status, reproducible starts — `tests/test_em_stability.py`
+- [x] Label alignment (exhaustive ≤ 7 states, Hungarian beyond) — tested on a known permutation
+- [x] EM UI: likelihood traces, iteration slider heatmaps, estimated vs true, decoded vs truth — smoke
+- [x] Covariate fitter: gradient vs finite differences, zero-slope = homogeneous, boundary flags, failure reporting, constant covariate rejected, no truth in signature — `tests/test_covariate.py`
+- [x] Optimization diagnostics: recorded accepted iterates/objectives per start, conditional slice (15×15 default, 31 max) — smoke
 
 ## §8 Lab 4 — Statistical Evaluation
-- [ ] Monte Carlo CLI, pilot, full study, summaries, UI
+- [x] CLI with reps/workers, resumable JSONL, SeedSequence(615, spawn_key) — resume verified (0 to run on rerun)
+- [x] Full study committed: 400 attempted, 400 converged, 30.3 s with 8 workers; pilot (40) kept separately
+- [x] Summaries with denominators, undefined when n = 0 — `tests/test_study.py`
+- [x] Study page: tables, distributions with truth, diagnostics, CSV/JSON download, discussion generated from results — smoke
 
 ## §9 Lab 5 — Real-world Application
-- [ ] Dataset with provenance, preprocessing, fit, UI
+- [x] Bundled public-domain NOAA GHCN-Daily snapshot with provenance and fetch script (deviation from the market default: licensing; documented)
+- [x] Precomputed default fit checked equal to a fresh fit — `tests/test_api.py`
+- [x] UI: series, Viterbi regimes, smoothed/filtered probabilities, A/B/π, expected durations (∞ for absorbing), refit by range/threshold — smoke
+- [~] Market pipeline: local-only `scripts/fetch_market.py` ran once (2511 returns); not in the app by design
 
 ## §10–11 API, verification, release
-- [ ] Structured errors, request IDs, limits, SPA fallback
-- [ ] Frontend tests (Vitest), browser smoke tests
-- [ ] Dockerfile, CI, README, AI_USAGE
+- [x] Structured errors, request-ID echo, limits, JSON 404 for /api, SPA fallback with refresh — pytest + curl + smoke
+- [x] Stale-response protection, error/retry, loading — `useRun.test.tsx`, `ModelInference.test.tsx`
+- [x] Browser smoke of all five labs (1440 px) and Lab 1 at 390 px, no console errors
+- [x] Benchmarks: docs/performance.md (cold 2.45 s; warm preset 3 ms; full-decade weather refit 42 s documented)
+- [x] Streamlit fallback starts (`/_stcore/health` 200) and its tests pass
+- [~] Fresh-clone install/test/build/small study — see notebook entry for the result
+- [ ] Docker image build (Docker not installed locally); CI not run (nothing pushed)
+- [ ] Public deployment — awaiting student approval
+- [ ] Video recording, AI_USAGE personal verification and reflection, course submission — student actions
