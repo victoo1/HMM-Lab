@@ -73,7 +73,7 @@ export default function Application() {
                 <NumberField label="Max iterations" value={form.max_iter} min={1} max={1000} step={1} integer onChange={(v) => setForm({ ...form, max_iter: v })} />
                 <NumberField label="Tolerance" value={form.tol} min={1e-12} max={1} step={1e-5} onChange={(v) => setForm({ ...form, tol: v })} />
               </div>
-              <p className="mt-2 text-xs text-muted">Fitting the full decade takes roughly 20 seconds on the development machine; shorter ranges are faster.</p>
+              <p className="mt-2 text-xs text-muted">Measured on the development machine: refitting one year took about 2 s; the full decade took about 42 s (see docs/performance.md). Shorter ranges are faster.</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button onClick={() => void run.run({ kind: "fit", inputs: form })} disabled={!valid} busy={run.loading}>
                   Refit model

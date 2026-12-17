@@ -12,6 +12,7 @@ export default defineConfig({
   build: { outDir: "dist", chunkSizeWarningLimit: 6000 },
   test: {
     environment: "jsdom",
+    globals: true, // enables Testing Library auto-cleanup between tests
     setupFiles: ["./src/test-setup.ts"],
     css: false,
   },

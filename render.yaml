@@ -1,0 +1,9 @@
+# Render Blueprint: one Docker web service (free plan). Deploy only after approval.
+services:
+  - type: web
+    name: hmm-lab
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: false

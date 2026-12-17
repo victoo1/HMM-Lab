@@ -1,6 +1,8 @@
-numpy==2.1.3
-scipy==1.15.3
-pandas==2.2.3
+# Full local environment: server, Streamlit fallback, tests and experiments.
+-r requirements-server.txt
 plotly==5.24.1
 streamlit==1.45.1
 pytest==8.3.4
+httpx==0.28.1
+# Browser smoke tests (scripts/smoke_browser.py); uses an installed Chrome.
+playwright==1.66.0

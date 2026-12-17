@@ -1,0 +1,50 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements-server.txt plotly==5.24.1 streamlit==1.45.1 pytest==8.3.4 httpx==0.28.1
+      - run: python -m pytest -q
+      - name: Small study reproduction (2 replicates per scenario)
+        run: |
+          python experiments/run_monte_carlo.py --reps 2 --workers 2 --out /tmp/mc
+          python experiments/summarize.py /tmp/mc
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: [python, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t hmmlab .
+      - name: Container serves health, API and UI
+        run: |
+          docker run -d -p 8000:8000 -e PORT=8000 --name hmmlab hmmlab
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:8000/api/health && break; sleep 2; done
+          curl -fs http://127.0.0.1:8000/api/health
+          curl -fs http://127.0.0.1:8000/model | grep -q '<div id="root">'
+          curl -fs -H 'content-type: application/json' -d '{"obs":[0,1,1,1,1]}' http://127.0.0.1:8000/api/inference > /dev/null
