@@ -50,7 +50,7 @@ export default function Application() {
       {run.error && <ErrorPanel error={run.error} onRetry={run.retry} />}
       {!d && run.loading && <Loading label="Loading the dataset and fit…" />}
       {d && (
-        <div className="grid gap-5 xl:grid-cols-[340px_minmax(0,1fr)]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[340px_minmax(0,1fr)]">
           <div className="flex flex-col gap-4">
             <Card title="Refit" subtitle="The page opens with a precomputed fit of the full decade using the default settings.">
               <div className="grid grid-cols-2 gap-3">

@@ -45,7 +45,7 @@ export default function Numerical() {
         even though the true value is positive. Both recursions below run on exactly the same model and the same seeded observations.
       </PageHeader>
 
-      <div className="grid gap-5 xl:grid-cols-[340px_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[340px_minmax(0,1fr)]">
         <div className="flex flex-col gap-4">
           <Card title="Scenario">
             <div className="flex flex-col gap-3">

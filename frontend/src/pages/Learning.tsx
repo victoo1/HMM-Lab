@@ -105,7 +105,7 @@ function EMSection() {
   const set = (k: keyof TwoStateParams) => (v: number) => setInp({ ...inp, truth: { ...inp.truth, [k]: v } });
 
   return (
-    <div className="grid gap-5 xl:grid-cols-[340px_minmax(0,1fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[340px_minmax(0,1fr)]">
       <div className="flex flex-col gap-4">
         <Card title="Simulated truth" subtitle="Used to generate data, then only to evaluate the fit.">
           <div className="grid grid-cols-2 gap-3">
@@ -339,7 +339,7 @@ function CovariateSection() {
   const r = run.result;
   const stale = r !== null && JSON.stringify(run.resultInputs) !== JSON.stringify(inp);
   return (
-    <div className="grid gap-5 xl:grid-cols-[340px_minmax(0,1fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[340px_minmax(0,1fr)]">
       <div className="flex flex-col gap-4">
         <Card title="Simulation" subtitle="Covariates x_t ~ N(0,1); π and emissions are known and fixed.">
           <div className="flex flex-col gap-3">

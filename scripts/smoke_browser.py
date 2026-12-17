@@ -170,6 +170,24 @@ def main(argv=None) -> int:
 
             check("lab5: weather application", lab5)
 
+        def no_horizontal_overflow():
+            # The page itself must never scroll sideways; wide content (trellis, KaTeX,
+            # tables) scrolls inside its own container. Found on Lab 2 at 390 px in production.
+            wide = []
+            for route in ("model", "numerical", "learning", "evaluation", "application"):
+                page.goto(f"{base}/{route}")
+                page.wait_for_load_state("networkidle")
+                if route == "numerical":
+                    page.get_by_role("button", name="Run comparison").click()
+                    expect(page.get_by_text("Numerical underflow at t = 1209")).to_be_visible(timeout=30000)
+                sw, cw = page.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+                if sw > cw:
+                    wide.append(f"/{route}: {sw} > {cw}")
+            if wide:
+                raise AssertionError("; ".join(wide))
+
+        check(f"no horizontal page overflow at {args.width} px", no_horizontal_overflow)
+
         def no_console_errors():
             if errors:
                 raise AssertionError("; ".join(errors[:5]))

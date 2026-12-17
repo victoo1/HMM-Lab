@@ -151,7 +151,7 @@ export default function ModelInference() {
         trellis. Click any node or table cell (or use the arrow keys on the trellis) to see its recurrence with the actual numbers.
       </PageHeader>
 
-      <div className="grid gap-5 xl:grid-cols-[340px_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[340px_minmax(0,1fr)]">
         {/* ---------------------------------------------------------- inputs */}
         <div className="flex flex-col gap-4">
           <Card title="Data" subtitle="Editable inputs. Results update only when you press the run button.">

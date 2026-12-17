@@ -5,9 +5,11 @@ An interactive statistical computing laboratory for hidden Markov models, built 
 see why log-space computation matters, estimate parameters, evaluate an estimator by Monte Carlo
 and apply the same code to real observations. The specification is [SPEC.md](SPEC.md).
 
-**Deployment status:** not deployed. A Dockerfile and Render blueprint are included, but the
-image has not been built (Docker is not installed on the development machine) and nothing has been
-pushed or deployed. The reproducible local launch below is the tested way to run the app.
+**Live application:** https://hmm-lab.onrender.com (Render free plan, one Docker web service).
+**Deployment status:** deployed 2026-12-17 from commit e2df149 and verified by the agent
+(health, all five lab routes with refresh, static assets, live API results equal to the local
+engine, browser smoke of all five labs at 1440 px and 390 px). That check found horizontal
+overflow on Lab 2 at 390 px; the fix in the following commit awaits a manual redeploy.
 
 | Lab | What it does |
 |---|---|
@@ -62,8 +64,10 @@ cd frontend && npm ci && npm run build && cd ..
 Development with hot reload: run uvicorn as above, then `cd frontend && npm run dev` and open
 http://127.0.0.1:5173 (Vite proxies `/api` to port 8000). API docs: http://127.0.0.1:8000/api/docs.
 
-Docker (not built or tested locally): `docker build -t hmmlab . && docker run -p 8000:8000 hmmlab`.
-Render: `render.yaml` describes a single free Docker web service with `/api/health` as health check.
+Docker: `docker build -t hmmlab . && docker run -p 8000:8000 hmmlab`. The image is built and
+smoke-tested in CI (Docker is not installed on the development machine).
+Render: `render.yaml` describes a single free Docker web service with `/api/health` as health check
+and `autoDeploy: false`, so each deploy is started manually from the Render dashboard.
 
 Streamlit fallback (the first prototype: simulation and Forward only):
 `python -m streamlit run app.py`.
@@ -74,6 +78,7 @@ Streamlit fallback (the first prototype: simulation and Forward only):
 python -m pytest -q                       # engine, API, study and Streamlit app tests
 cd frontend && npm run typecheck && npm test
 python scripts/smoke_browser.py --out /tmp/shots   # needs the server running and Chrome installed
+python scripts/smoke_browser.py --base https://hmm-lab.onrender.com --width 390 --out /tmp/m
 ```
 
 `pytest.ini` turns warnings into errors. Engine tests check every algorithm against exhaustive
@@ -81,7 +86,8 @@ enumeration of hidden paths (T ≤ 8, homogeneous and time-varying, K = 3, ties,
 sequences), EM updates against enumerated expected counts, the covariate gradient against finite
 differences, and the scan-based Forward–Backward against the sequential recursion. CI
 (`.github/workflows/ci.yml`) runs Python tests, a 2-replicate study, frontend typecheck/tests/build
-and a Docker build with container smoke checks; it has not run yet because nothing has been pushed.
+and a Docker build with container smoke checks (health, UI route, preset inference). See the
+[Actions tab](https://github.com/victoo1/HMM-Lab/actions) for run results.
 
 ## Reproduce the Monte Carlo study
 
@@ -117,7 +123,10 @@ converging. See the script's docstring for details.
 
 ## Limitations
 
-- Not deployed; the Docker image and CI workflow are untested.
+- Render's free plan stops idle services, so the first request after a quiet period can take
+  noticeably longer while the service restarts. The free instance has a small CPU allowance; at
+  most two heavy computations run at once (`HMMLAB_MAX_CONCURRENT`), and further requests wait up
+  to 60 s before receiving a structured 503 `busy` error.
 - Lab 1 inference is for the two-state binary model; the engine and EM support general K and M,
   but the UI fits K = 2 only (the weather refit API also accepts K = 3; the UI does not expose it).
 - Covariate fitting estimates only the four transition coefficients, with π and emissions fixed
