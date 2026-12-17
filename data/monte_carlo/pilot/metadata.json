@@ -1,0 +1,97 @@
+{
+  "runs": [
+    {
+      "started_utc": "2026-12-17T02:18:01+00:00",
+      "command": "python.exe experiments/run_monte_carlo.py --reps 10 --workers 8 --out data/monte_carlo/pilot",
+      "reps_per_scenario": 10,
+      "workers": 8,
+      "already_done": 0,
+      "to_run": 40,
+      "finished_utc": "2026-12-17T02:18:05+00:00",
+      "wall_clock_s": 4.44
+    }
+  ],
+  "master_seed": 615,
+  "scenarios": [
+    {
+      "id": "T100_low",
+      "T": 100,
+      "separation": "low"
+    },
+    {
+      "id": "T100_high",
+      "T": 100,
+      "separation": "high"
+    },
+    {
+      "id": "T500_low",
+      "T": 500,
+      "separation": "low"
+    },
+    {
+      "id": "T500_high",
+      "T": 500,
+      "separation": "high"
+    }
+  ],
+  "truth": {
+    "alpha01": -1.0,
+    "beta01": 0.8,
+    "alpha10": -0.8,
+    "beta10": -0.6
+  },
+  "pi": [
+    0.5,
+    0.5
+  ],
+  "emission_y1": {
+    "high": [
+      0.15,
+      0.85
+    ],
+    "low": [
+      0.35,
+      0.65
+    ]
+  },
+  "optimizer": {
+    "method": "L-BFGS-B",
+    "bounds": [
+      -8.0,
+      8.0
+    ],
+    "starts": [
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        -1.0,
+        0.0,
+        -1.0,
+        0.0
+      ],
+      [
+        -1.0,
+        -0.5,
+        -1.0,
+        0.5
+      ]
+    ],
+    "maxiter": 500,
+    "ftol": 1e-10,
+    "gtol": 1e-06,
+    "boundary_tol": 0.0001,
+    "gradient": "analytic (Forward-Backward)"
+  },
+  "seeding": "numpy SeedSequence(master_seed, spawn_key=(scenario_index, replicate))",
+  "environment": {
+    "python": "3.13.5",
+    "numpy": "2.1.3",
+    "scipy": "1.15.3",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "cpu_count": 32
+  }
+}

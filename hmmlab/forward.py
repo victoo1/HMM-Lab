@@ -12,9 +12,23 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.special import logsumexp
 
 from .model import HMM
+
+
+def lse(a, axis=None):
+    """Stable log-sum-exp; returns -inf (no warning) when every term is -inf.
+
+    Equivalent to scipy.special.logsumexp for inputs without +inf, but much faster
+    on the tiny arrays used inside the recursions (SciPy's version costs ~0.6 ms
+    per call here; see docs/agent-notebook.md).
+    """
+    # np.logaddexp is the stable pairwise form max + log1p(exp(-|x - y|)) and returns
+    # -inf for (-inf, -inf) without warnings; its ufunc reduce is one C-level call.
+    a = np.asarray(a, dtype=float)
+    if axis is None:
+        return float(np.logaddexp.reduce(a.ravel())) if a.size else float("-inf")
+    return np.logaddexp.reduce(a, axis=axis)
 
 
 def safe_log(x) -> np.ndarray:
@@ -55,9 +69,9 @@ def forward(model: HMM, y) -> ForwardTrace:
     log_alpha[0] = safe_log(model.pi) + log_emit[0]
     for t in range(1, T):
         candidates[t] = log_alpha[t - 1][:, None] + log_A[t - 1]
-        log_alpha[t] = log_emit[t] + logsumexp(candidates[t], axis=0)
+        log_alpha[t] = log_emit[t] + lse(candidates[t], axis=0)
 
-    log_norm = logsumexp(log_alpha, axis=1)
+    log_norm = lse(log_alpha, axis=1)
     filtered_defined = np.isfinite(log_norm)
     filtered = np.zeros((T, K))
     filtered[filtered_defined] = np.exp(
@@ -82,5 +96,5 @@ def forward_loglik(model: HMM, y) -> float:
     log_emit = _log_emissions(model, y)
     a = safe_log(model.pi) + log_emit[0]
     for t in range(1, T):
-        a = log_emit[t] + logsumexp(a[:, None] + log_A[t - 1], axis=0)
-    return float(logsumexp(a))
+        a = log_emit[t] + lse(a[:, None] + log_A[t - 1], axis=0)
+    return float(lse(a))
