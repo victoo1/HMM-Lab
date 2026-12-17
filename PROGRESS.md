@@ -51,7 +51,7 @@ All checks below were run by the agent; none are student verification.
 - [x] Browser smoke of all five labs (1440 px) and Lab 1 at 390 px, no console errors
 - [x] Benchmarks: docs/performance.md (cold 2.45 s; warm preset 3 ms; full-decade weather refit 42 s documented)
 - [x] Streamlit fallback starts (`/_stcore/health` 200) and its tests pass
-- [~] Fresh-clone install/test/build/small study — see notebook entry for the result
+- [x] Fresh-clone install/test/build/small study — clean venv, 132 passed, 18 Vitest passed, build OK, 8-fit study (notebook 4i)
 - [ ] Docker image build (Docker not installed locally); CI not run (nothing pushed)
 - [ ] Public deployment — awaiting student approval
 - [ ] Video recording, AI_USAGE personal verification and reflection, course submission — student actions

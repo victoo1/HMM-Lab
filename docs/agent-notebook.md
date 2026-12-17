@@ -147,6 +147,15 @@ The student then supplied the course documentation rubric. Codex preserved the f
 - Streamlit fallback: `streamlit run app.py --server.headless true` → `/_stcore/health` 200.
 - Not done by the agent: Docker build (Docker not installed), CI run, deployment, push (approval required).
 
+### 4i. Release checks and resume point (session 4 end)
+
+- Fresh clone of commit 1d95f38 into a scratch directory, new venv from Anaconda Python 3.13 **without** system site packages: `pip install -r requirements.txt` (512 s) → `pytest -q` **132 passed in 107.69s**; `npm ci`, `npm run typecheck` clean, Vitest **18 passed**, `npm run build` OK; `run_monte_carlo.py --reps 2 --workers 4` wrote 8 records (8/8 converged) and `summarize.py` ran. Later commits changed only docs and the smoke script.
+- Added a browser check for a 100-row CSV upload with a covariate (windowed trellis). Final browser smoke of the production build: **11 passed, 0 failed, no console errors**.
+- Final local runs: `pytest -q` → 132 passed in 32.34s; Vitest → 18 passed.
+- Not run: Docker build, CI, deployment, push (need Docker or approval). Not done: video, submission, student verification and reflection in AI_USAGE.md.
+- Uncommitted on purpose: the student's pending edits to SPEC.md and AI_USAGE.md (AI_USAGE.md now also has the agent's session-4 additions) and the untracked CLAUDE_PROMPT.md, left for the student to review and commit.
+- **Resume point:** review the dataset deviation (weather instead of market) and the MIT license placeholder; approve or decline push and Render deployment; if deployed, verify the public URL in a fresh browser and run `scripts/smoke_browser.py --base <url>`.
+
 ## Template for the next entry
 
 - Date, tool, model if visible, task and short prompt excerpt or labeled summary
