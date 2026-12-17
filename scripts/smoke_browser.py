@@ -86,10 +86,32 @@ def main(argv=None) -> int:
                 page.reload()
                 expect(page.get_by_role("heading", name="Model & Inference")).to_be_visible(timeout=20000)
 
+            def lab1_long_upload():
+                import random
+
+                rng = random.Random(1)
+                rows = "\n".join(f"{rng.randint(0, 1)},{rng.gauss(0, 1):.4f}" for _ in range(100))
+                page.goto(f"{base}/model")
+                page.get_by_role("radio", name="Upload CSV").click()
+                page.locator("input[type=file]").set_input_files(
+                    files=[{"name": "long.csv", "mimeType": "text/csv", "buffer": f"observation,covariate\n{rows}\n".encode()}]
+                )
+                expect(page.get_by_text("100 rows, with covariate")).to_be_visible()
+                page.get_by_role("button", name="Run inference on upload").click()
+                expect(page.get_by_text("Showing times 1–30 of 100.")).to_be_visible(timeout=20000)
+                expect(page.locator(".react-flow__node-state")).to_have_count(60)
+                page.get_by_role("button", name="Select time 30, state 0").click()
+                page.get_by_role("grid").focus()
+                page.keyboard.press("ArrowRight")
+                expect(page.get_by_text("Showing times 2–31 of 100.")).to_be_visible()
+                expect(page.get_by_text("covariate-driven")).to_be_visible()
+                page.screenshot(path=str(args.out / "lab1_upload.png"), full_page=True)
+
             check("lab1: preset loads with 10 trellis nodes", lab1_preset)
             check("lab1: node/view/keyboard/table selection is linked", lab1_linked_selection)
             check("lab1: simulate T=12, reveal truth, reverse stepping", lab1_simulate)
             check("lab1: direct navigation + refresh", lab1_refresh_direct)
+            check("lab1: 100-row CSV upload with covariate, windowed trellis", lab1_long_upload)
 
         if 2 in labs:
             def lab2():

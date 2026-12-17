@@ -18,8 +18,8 @@ All checks below were run by the agent; none are student verification.
 - [x] KaTeX recurrences with actual trace values, boundary explanations
 - [x] Forward/Viterbi stepping, Backward reverse stepping, progressive Viterbi traceback — Vitest + smoke
 - [x] CSV upload (observation, optional covariate, optional state), local parsing/validation — `csv.test.ts`
-- [~] Long-upload windowing (30-time window + slider) — implemented; covered by unit tests of window logic, not by a browser test with a long upload
-- [~] Covariate-driven inference from an upload — API test only, no browser test
+- [x] Long-upload windowing (30-time window + slider) — unit tests + browser test with a 100-row upload (window shifts 1–30 → 2–31 on ArrowRight)
+- [x] Covariate-driven inference from an upload — API test + browser test (100-row CSV with covariate)
 
 ## §6 Lab 2 — Numerical Computing
 - [x] Naive vs log on same seeded data, T ≤ 5000; first underflow t = 1209 for the T=2000/5000 preset seed 615 — pytest + smoke
