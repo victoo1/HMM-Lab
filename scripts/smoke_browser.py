@@ -95,7 +95,7 @@ def main(argv=None) -> int:
             def lab2():
                 page.goto(f"{base}/numerical")
                 page.get_by_role("button", name="Run comparison").click()
-                expect(page.get_by_text("First underflow")).to_be_visible(timeout=30000)
+                expect(page.get_by_text("Numerical underflow at t = 1209")).to_be_visible(timeout=30000)
                 page.screenshot(path=str(args.out / "lab2.png"), full_page=True)
 
             check("lab2: underflow comparison", lab2)
@@ -111,8 +111,9 @@ def main(argv=None) -> int:
                 page.get_by_role("radio", name="Covariate HMM").click()
                 page.get_by_role("button", name="Simulate & fit").click()
                 expect(page.get_by_text("Switching probability curves")).to_be_visible(timeout=60000)
+                expect(page.get_by_text("Optimizer status")).to_be_visible()
                 page.get_by_role("button", name="Compute slice").click()
-                expect(page.get_by_text("Conditional log-likelihood slice")).to_be_visible(timeout=60000)
+                expect(page.get_by_text("grid computed in")).to_be_visible(timeout=60000)
                 page.screenshot(path=str(args.out / "lab3_cov.png"), full_page=True)
 
             check("lab3: EM fit", lab3_em)
@@ -121,7 +122,8 @@ def main(argv=None) -> int:
         if 4 in labs:
             def lab4():
                 page.goto(f"{base}/evaluation")
-                expect(page.get_by_text("400 attempted fits")).to_be_visible(timeout=30000)
+                expect(page.get_by_text("400 attempted fits", exact=True)).to_be_visible(timeout=30000)
+                expect(page.locator("text=What the results show")).to_be_visible()
                 page.screenshot(path=str(args.out / "lab4.png"), full_page=True)
 
             check("lab4: study results", lab4)
