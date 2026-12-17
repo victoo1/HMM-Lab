@@ -289,12 +289,12 @@ def _read_study(name: str):
     d = STUDY_DIR / name
     if not (d / "summary.json").exists():
         return None
-    recs = [json.loads(line) for line in (d / "records.jsonl").read_text().splitlines() if line.strip()]
+    recs = [json.loads(line) for line in (d / "records.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
     recs.sort(key=lambda r: (r["scenario_index"], r["replicate"]))
     slim = [{k: r[k] for k in ("scenario", "T", "separation", "replicate", "status", "theta", "loglik",
                                "loglik_truth", "boundary", "boundary_params", "runtime_s", "error")} for r in recs]
-    return {"name": name, "summary": json.loads((d / "summary.json").read_text()),
-            "metadata": json.loads((d / "metadata.json").read_text()), "records": slim}
+    return {"name": name, "summary": json.loads((d / "summary.json").read_text(encoding="utf-8")),
+            "metadata": json.loads((d / "metadata.json").read_text(encoding="utf-8")), "records": slim}
 
 
 @app.get("/api/study")

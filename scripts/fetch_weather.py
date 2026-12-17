@@ -87,7 +87,7 @@ def main(argv=None) -> int:
                      "R.S. Vose, B.E. Gleason, and T.G. Houston (2012): Global Historical Climatology Network - "
                      "Daily (GHCN-Daily), Version 3. NOAA National Climatic Data Center. doi:10.7289/V5D21VHZ"),
     }
-    OUT.with_suffix(".provenance.json").write_text(json.dumps(prov, indent=2))
+    OUT.with_suffix(".provenance.json").write_text(json.dumps(prov, indent=2), encoding="utf-8")
     print(f"wrote {len(out)} days to {OUT}")
     return 0
 

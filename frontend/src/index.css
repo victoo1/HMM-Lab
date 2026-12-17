@@ -1,0 +1,29 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/source-serif-4";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "katex/dist/katex.min.css";
+@import "@xyflow/react/dist/style.css";
+
+@theme {
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-serif: "Source Serif 4 Variable", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --color-navy: #14213d;
+  --color-ink: #1f2a44;
+  --color-muted: #5b6478;
+  --color-line: #d9dee8;
+  --color-paper: #f7f8fb;
+  --color-s0: #257de0;
+  --color-s1: #f47230;
+  --color-s0-soft: #e3effc;
+  --color-s1-soft: #fdebe1;
+  --color-accent: #1d4e89;
+}
+
+html, body, #root { height: 100%; }
+body { @apply bg-paper text-ink font-sans antialiased; }
+:focus-visible { outline: 3px solid #1d4e89; outline-offset: 2px; border-radius: 4px; }
+.katex { font-size: 1.05em; }
+.katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
+.react-flow__node:focus-visible { outline: none; }

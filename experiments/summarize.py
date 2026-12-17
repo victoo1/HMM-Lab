@@ -19,12 +19,12 @@ from hmmlab.study import summarize  # noqa: E402
 def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     out = Path(argv[0] if argv else "data/monte_carlo/full")
-    records = [json.loads(line) for line in (out / "records.jsonl").read_text().splitlines() if line.strip()]
+    records = [json.loads(line) for line in (out / "records.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
     records.sort(key=lambda r: (r["scenario_index"], r["replicate"]))
     summary = summarize(records)
-    (out / "summary.json").write_text(json.dumps({"n_records": len(records), "scenarios": summary}, indent=2))
+    (out / "summary.json").write_text(json.dumps({"n_records": len(records), "scenarios": summary}, indent=2), encoding="utf-8")
 
-    with (out / "records.csv").open("w", newline="") as fh:
+    with (out / "records.csv").open("w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
         w.writerow(["scenario", "T", "separation", "replicate", "status", *THETA_NAMES, "loglik",
                     "loglik_truth", "boundary", "boundary_params", "runtime_s", "error"])

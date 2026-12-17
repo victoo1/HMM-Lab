@@ -103,11 +103,11 @@ def fit_application(K=2, n_starts=3, max_iter=1000, tol=1e-4, seed=0, threshold_
 def default_fit(refresh: bool = False) -> dict:
     """Precomputed default fit (deterministic); recomputed if missing or on request."""
     if DEFAULT_FIT_JSON.exists() and not refresh:
-        return json.loads(DEFAULT_FIT_JSON.read_text())
+        return json.loads(DEFAULT_FIT_JSON.read_text(encoding="utf-8"))
     out = fit_application(**DEFAULT_FIT_ARGS)
-    DEFAULT_FIT_JSON.write_text(json.dumps(out))
+    DEFAULT_FIT_JSON.write_text(json.dumps(out), encoding="utf-8")
     return out
 
 
 def provenance() -> dict:
-    return json.loads(WEATHER_CSV.with_suffix(".provenance.json").read_text())
+    return json.loads(WEATHER_CSV.with_suffix(".provenance.json").read_text(encoding="utf-8"))

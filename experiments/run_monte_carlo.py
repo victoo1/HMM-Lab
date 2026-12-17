@@ -35,7 +35,7 @@ from hmmlab.study import MASTER_SEED, SCENARIOS, run_replicate  # noqa: E402
 def load_done(path: Path) -> set[tuple[int, int]]:
     done = set()
     if path.exists():
-        for line in path.read_text().splitlines():
+        for line in path.read_text(encoding="utf-8").splitlines():
             if line.strip():
                 r = json.loads(line)
                 done.add((r["scenario_index"], r["replicate"]))
@@ -56,7 +56,7 @@ def main(argv=None) -> int:
     todo = [(s, r) for s in range(len(SCENARIOS)) for r in range(args.reps) if (s, r) not in done]
 
     meta_path = args.out / "metadata.json"
-    meta = json.loads(meta_path.read_text()) if meta_path.exists() else {"runs": []}
+    meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {"runs": []}
     run_info = {
         "started_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "command": " ".join([Path(sys.executable).name] + sys.argv),
@@ -82,7 +82,7 @@ def main(argv=None) -> int:
 
     t0 = time.perf_counter()
     n = 0
-    with rec_path.open("a") as fh:
+    with rec_path.open("a", encoding="utf-8") as fh:
         if args.workers <= 1:
             results = (run_replicate(s, r, args.seed) for s, r in todo)
             for rec in results:
@@ -103,7 +103,7 @@ def main(argv=None) -> int:
     run_info["finished_utc"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     run_info["wall_clock_s"] = round(time.perf_counter() - t0, 2)
     meta["runs"].append(run_info)
-    meta_path.write_text(json.dumps(meta, indent=2))
+    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
     print(f"wrote {n} records to {rec_path} in {run_info['wall_clock_s']}s", flush=True)
     return 0
 

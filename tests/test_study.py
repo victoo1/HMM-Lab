@@ -65,10 +65,10 @@ def test_committed_study_files_are_consistent():
     out = ROOT / "data" / "monte_carlo" / "full"
     if not (out / "records.jsonl").exists():
         pytest.skip("full study not present")
-    recs = [json.loads(line) for line in (out / "records.jsonl").read_text().splitlines() if line.strip()]
+    recs = [json.loads(line) for line in (out / "records.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
     keys = {(r["scenario_index"], r["replicate"]) for r in recs}
     assert len(keys) == len(recs)  # no duplicates
-    summary = json.loads((out / "summary.json").read_text())
+    summary = json.loads((out / "summary.json").read_text(encoding="utf-8"))
     assert summary["n_records"] == len(recs)
     fresh = summarize(recs)
     for sid, s in summary["scenarios"].items():
