@@ -55,6 +55,8 @@ All checks below were run by the agent; none are student verification.
 - [x] Benchmarks: docs/performance.md (cold 2.45 s; warm preset 3 ms; full-decade weather refit 42 s documented)
 - [x] Streamlit fallback starts (`/_stcore/health` 200) and its tests pass
 - [x] Fresh-clone install/test/build/small study — clean venv, 132 passed, 18 Vitest passed, build OK, 8-fit study (notebook 4i). Not repeated after the review fixes (no dependency changes); latest local runs: 157 pytest, 20 Vitest
-- [ ] Docker image build (Docker not installed locally); CI not run (nothing pushed)
-- [ ] Public deployment — awaiting student approval
-- [ ] Video recording, AI_USAGE personal verification and reflection, course submission — student actions
+- [x] Docker image build and container smoke — in CI (Docker not installed locally); CI runs 49972811666 (e2df149) and 49975806662 (8b896e6) succeeded: python, frontend, docker jobs
+- [x] Public repository pushed (https://github.com/victoo1/HMM-Lab), with student approval
+- [x] Public deployment https://hmm-lab.onrender.com (Render free plan, created by the student from render.yaml); live commit 8b896e6 verified by the agent: health, routes/refresh, assets, 9 computations equal to local engine, browser smoke 13/13 at 1440 px and 390 px (notebook 6b)
+- [x] Production-found phone overflow on Lab 2 fixed and guarded by a smoke check
+- [ ] Student's own check of the live site, AI_USAGE personal verification and reflection, video recording, course submission — student actions

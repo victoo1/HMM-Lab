@@ -15,5 +15,7 @@ on 2026-12-16; re-check each step yourself while rehearsing. Launch first:
 | 7:30–8:15 | Verification | Terminal: `pytest -q`, `npm test`, smoke script output | Enumeration oracles, finite-difference gradient, strict JSON, 157 + 20 tests, 12/12 browser checks; optionally mention the cross-agent review (re-run before recording and quote your own numbers). |
 | 8:15–9:00 | Agentic workflow | docs/agent-notebook.md, AI_USAGE.md | How tasks were specified; one wrong turn (prefix-scan speedup, or the figure caption caught in screenshot review); what you checked yourself. **Use your own words here.** |
 
-Do not claim: a public deployment (unless you deploy and verify it), a Docker build, or CI results,
-none of which had happened when this outline was written.
+Update (2026-12-17): the app is deployed at https://hmm-lab.onrender.com, and CI (including the
+Docker build) passed. Both were verified by the agent, not yet by you. Open the live URL yourself
+before recording, and show it only if it works in your browser. If the free service has been idle,
+load it a minute early because the first request is slow while it restarts.

@@ -194,6 +194,24 @@ The student then supplied the course documentation rubric. Codex preserved the f
   - `.vscode/settings.json` (the student's conda preference, committed in 18dab81) was kept.
 - CLAUDE_PROMPT.md is now committed alongside SPEC.md and AI_USAGE.md, at the student's request.
 
+### 6b. Publication, CI and deployment
+
+- **Push:** `git fetch` showed origin/main at 18dab81 and local main 10 commits ahead with no divergence. Pushed 18dab81..e2df149 with the existing Git credential manager; no new credentials were requested or stored.
+- **CI, first run** (run 49972811666, commit e2df149): **success on the first attempt.** The python job (pip install, pytest, 2-replicate study), the frontend job (npm ci, typecheck, Vitest, build) and the docker job (image build, container serves health, UI route and preset inference) all passed. Status was read from the public GitHub API, since `gh` is not installed. Per-test counts inside the CI logs were not read, because job logs require authentication.
+- **Render:** there was no Render CLI or API key on the machine, so the agent asked the student to create the Blueprint from `render.yaml` (free plan, no payment details). The student reported "Deployment successful" with URL https://hmm-lab.onrender.com.
+- **Production verification of the first deploy (e2df149), agent-run:**
+  - Health 200 (`frontend_built: true`). All five lab routes returned HTML on direct load. Unknown `/api` paths returned a JSON 404. Both static assets returned 200 (JS 5.4 MB, CSS 85 KB).
+  - Live API results compared field by field with the local engine: identical except for last-digit floating-point differences (Linux container vs Windows, ≤ 1e-9 relative).
+  - Browser smoke 12/12 passed at both 1440 px and 390 px.
+- **Failure found in production:** a passing smoke run at 390 px did not prove the layout, so the agent measured page width. `/numerical` was **454 px wide on a 390 px screen**. The single-column CSS grid sized itself to the widest KaTeX display block instead of letting that block scroll. Fix: `grid-cols-[minmax(0,1fr)]` on every lab page. The agent added a smoke check, "no horizontal page overflow" (Lab 2 measured after running the comparison). It **failed on the live build** (`/numerical: 454 > 390`) and passed locally at 390 and 1440 px. Committed as 8b896e6; CI run 49975806662 succeeded (all three jobs).
+- **Redeploy:** `render.yaml` has `autoDeploy: false`, so the student started a manual deploy of the latest commit and reported it live. The live bundle hashes (`index-57tntXfp.js`, `index-BVcUTbPa.css`) match the local build of 8b896e6.
+- **Production verification of 8b896e6, agent-run:**
+  - Health, routes, refresh and the JSON 404 behave as before.
+  - Nine representative computations match the local engine with 0 mismatches beyond last-digit floating point. They include: preset log L −3.098811, smoothed P(S₁=1) 0.6245 vs filtered 0.2; first subnormal t = 1134 and underflow t = 1209; covariate fit converged; the extreme covariate gives log L −1000.0 and possible; the study has 400 records; the weather default fit has log L −2437.2804; the malformed truth returns a 422 `invalid_truth`.
+  - Browser smoke **13/13 at 1440 px and 13/13 at 390 px**, no overflow, no console errors.
+  - Screenshot review of Lab 2 at 390 px: the page fits and the wide equations scroll inside their cards.
+- **Not verified:** cold-start time after Render idles the free service (the service was warm during all checks); the student's own check of the live site; the video and the course submission.
+
 ## Template for the next entry
 
 - Date, tool, model if visible, task and short prompt excerpt or labeled summary

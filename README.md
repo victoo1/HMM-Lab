@@ -6,10 +6,14 @@ see why log-space computation matters, estimate parameters, evaluate an estimato
 and apply the same code to real observations. The specification is [SPEC.md](SPEC.md).
 
 **Live application:** https://hmm-lab.onrender.com (Render free plan, one Docker web service).
-**Deployment status:** deployed 2026-12-17 from commit e2df149 and verified by the agent
-(health, all five lab routes with refresh, static assets, live API results equal to the local
-engine, browser smoke of all five labs at 1440 px and 390 px). That check found horizontal
-overflow on Lab 2 at 390 px; the fix in the following commit awaits a manual redeploy.
+**Deployment status:** live, running commit 8b896e6 (redeployed 2026-12-17). On that build
+the agent checked:
+- `/api/health`, direct loads and refreshes of all five lab routes, the JSON 404 for unknown `/api` paths, and the static assets (bundle hashes identical to a local build).
+- Nine representative API computations (preset inference, underflow at t = 1209, EM with label alignment, covariate fit, the extreme-covariate case, the study, the weather default fit and a refit, and a malformed-truth 422). They match the local engine up to last-digit floating-point differences (≤ 1e-9 relative).
+- The browser smoke test of all five labs: 13 of 13 passed at both 1440 px and 390 px, with no horizontal page overflow and no console errors.
+
+Later commits change documentation only. These are agent checks; the student's own check of the
+live site is recorded separately in [AI_USAGE.md](AI_USAGE.md) when done.
 
 | Lab | What it does |
 |---|---|

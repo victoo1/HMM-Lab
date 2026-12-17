@@ -40,7 +40,7 @@ After the build, the student ran a separate audit with Codex and pasted its find
 
 ## How correctness was checked
 
-Every inference algorithm is compared with brute-force enumeration of hidden paths; one EM step with enumerated expected counts; the covariate gradient with finite differences; and the fast Forward–Backward with the sequential version. API responses are parsed with a JSON parser that rejects NaN. Test runs after the review fixes: 157 Python tests and 20 frontend tests passed, and the browser smoke test of all five labs passed 12 of 12 checks. These are agent-run checks; exact counts and commands are in the notebook.
+Every inference algorithm is compared with brute-force enumeration of hidden paths; one EM step with enumerated expected counts; the covariate gradient with finite differences; and the fast Forward–Backward with the sequential version. API responses are parsed with a JSON parser that rejects NaN. Test runs after the review fixes: 157 Python tests and 20 frontend tests passed, and the browser smoke test of all five labs passed 12 of 12 checks. After the student approved publication, GitHub Actions passed on the first run, and the agent verified the live Render deployment against the local engine. That check found that Lab 2 overflowed a 390 px phone screen. The bug was fixed, guarded by a new browser check and redeployed. These are agent-run checks; exact counts and commands are in the notebook ([6b](docs/agent-notebook.md)).
 
 ## Personal verification and reflection — pending student input
 
